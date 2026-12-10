@@ -1,0 +1,1890 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>NUMBER ONE 2.7</title>
+<style>html,body{margin:0;background:#000;}</style>
+</head>
+<body>
+<script>
+(function(){
+// Variables used by Scriptable.
+// These must be at the very top of the file. Do not edit.
+// icon-color: purple; icon-glyph: sf:aqi.low;
+// NUMBER ONE 2.6 - UTF-8 / TRADES / COLLECTION UPGRADES / 15-MIN MARKET ROTATION
+const fm={local(){return fm;},documentsDirectory(){return "";},joinPath(a,b){return b;},
+ fileExists(p){try{return localStorage.getItem(p)!==null;}catch(e){return false;}},
+ readString(p){try{return localStorage.getItem(p);}catch(e){return null;}},
+ writeString(p,d){try{localStorage.setItem(p,d);}catch(e){}}};
+const file = fm.joinPath(fm.documentsDirectory(), "NH_RU.json");
+
+let db = {
+  coins:0, spins:0, totalSpins:0, earned:0,
+  inventory:[], history:[], rebirths:0,
+  potions:{}, active:{},
+  special1500Claimed:false,
+  special1500Progress:0,
+  mythicClaimed:false,
+  ultimate888Purchased:false,
+  marketOffers:[], marketLastRefresh:0, tradeHistory:[], tradeOffers:[],
+  dailyTaskDate:"", dailyTaskProgress:{spins:0,sells:0,trades:0,merges:0}, claimedDailyTasks:[],
+  totalTrades:0, totalMerges:0, records:{bestCollection:0,bestBalance:0,bestNumberScore:0,bestTradeValue:0,bestRarity:"Обычный"},
+  pity:{unusual:0,rare:0,epic:0,legendary:0,mythic:0},
+  settings:{spacing:5,fastSkip:false},
+  dailyClaimDate:"", favorites:[], claimedAchievements:[]
+};
+
+if(fm.fileExists(file)){
+  try{db={...db,...JSON.parse(fm.readString(file))};}catch(e){}
+}
+
+db.inventory=Array.isArray(db.inventory)?db.inventory:[];
+db.history=Array.isArray(db.history)?db.history:[];
+db.marketOffers=Array.isArray(db.marketOffers)?db.marketOffers:[];
+db.marketLastRefresh=Math.max(0,Number(db.marketLastRefresh)||0);
+db.tradeHistory=Array.isArray(db.tradeHistory)?db.tradeHistory:[];
+db.tradeOffers=Array.isArray(db.tradeOffers)?db.tradeOffers:[];
+db.dailyTaskDate=String(db.dailyTaskDate||"");
+db.dailyTaskProgress={spins:0,sells:0,trades:0,merges:0,...(db.dailyTaskProgress||{})};
+db.claimedDailyTasks=Array.isArray(db.claimedDailyTasks)?db.claimedDailyTasks:[];
+db.totalTrades=Math.max(0,Number(db.totalTrades)||0);
+db.totalMerges=Math.max(0,Number(db.totalMerges)||0);
+db.records={bestCollection:0,bestBalance:0,bestNumberScore:0,bestTradeValue:0,bestRarity:"Обычный",...(db.records||{})};
+db.inventory=db.inventory.map(n=>n&&typeof n==="object"?{...n,level:Math.max(1,Math.min(10,Number(n.level)||1)),xp:Math.max(0,Number(n.xp)||0)}:n).filter(Boolean);
+db.potions=db.potions||{};
+db.active=db.active||{};
+db.pity={unusual:0,rare:0,epic:0,legendary:0,mythic:0,...(db.pity||{})};
+db.settings={spacing:5,fastSkip:false,...(db.settings||{})};
+db.dailyClaimDate=String(db.dailyClaimDate||"");
+db.favorites=Array.isArray(db.favorites)?db.favorites.map(String):[];
+db.claimedAchievements=Array.isArray(db.claimedAchievements)?db.claimedAchievements:[];
+db.rebirths=Math.max(0,Math.min(10,Number(db.rebirths)||0));
+db.coins=Number(db.coins)||0;
+db.spins=Number(db.spins)||0;
+db.totalSpins=Number(db.totalSpins)||0;
+db.earned=Number(db.earned)||0;
+db.special1500Progress=Number.isFinite(Number(db.special1500Progress))
+  ? Math.max(0,Math.min(1499,Number(db.special1500Progress)))
+  : db.totalSpins%1500;
+db.special1500Claimed=false;
+db.mythicClaimed=db.mythicClaimed===true;
+db.ultimate888Purchased=db.ultimate888Purchased===true ||
+  db.inventory.some(n=>n&&n.number==="888 888 8888");
+
+function save(){fm.writeString(file,JSON.stringify(db));}
+
+const countries=[
+["Россия","+7","Обычный"],["США","+1","Обычный"],["Канада","+1","Обычный"],["Индия","+91","Обычный"],["Бразилия","+55","Обычный"],["Мексика","+52","Обычный"],["Польша","+48","Обычный"],["Украина","+380","Обычный"],
+["Китай","+86","Необычный"],["Турция","+90","Необычный"],["Греция","+30","Необычный"],["Португалия","+351","Необычный"],["Саудовская Аравия","+966","Необычный"],["Аргентина","+54","Необычный"],["Чили","+56","Необычный"],["ЮАР","+27","Необычный"],["Египет","+20","Необычный"],["Индонезия","+62","Необычный"],["Малайзия","+60","Необычный"],["Таиланд","+66","Необычный"],
+["Франция","+33","Редкий"],["Япония","+81","Редкий"],["Австралия","+61","Редкий"],["Южная Корея","+82","Редкий"],["Нидерланды","+31","Редкий"],["Швеция","+46","Редкий"],["Ирландия","+353","Редкий"],["Бельгия","+32","Редкий"],["Австрия","+43","Редкий"],["Дания","+45","Редкий"],["Финляндия","+358","Редкий"],["Израиль","+972","Редкий"],["Новая Зеландия","+64","Редкий"],["Чехия","+420","Редкий"],["Венгрия","+36","Редкий"],
+["Германия","+49","Эпический"],["Великобритания","+44","Эпический"],["Норвегия","+47","Эпический"],["Швейцария","+41","Эпический"],["Катар","+974","Эпический"],["ОАЭ","+971","Эпический"],["Люксембург","+352","Эпический"],
+["Монако","+377","Легендарный"],["Сингапур","+65","Легендарный"],["Исландия","+354","Легендарный"],["Лихтенштейн","+423","Легендарный"],["Сан-Марино","+378","Легендарный"],
+["Ватикан","+379","Мифический"],["Мальта","+356","Мифический"],["Бруней","+673","Мифический"],
+["Румыния","+40","Обычный"],["Хорватия","+385","Необычный"],["Сербия","+381","Необычный"],["Словакия","+421","Редкий"],["Словения","+386","Редкий"],["Эстония","+372","Редкий"],["Латвия","+371","Редкий"],["Литва","+370","Редкий"],["Кипр","+357","Необычный"],["Марокко","+212","Обычный"],["Тунис","+216","Обычный"]
+];
+
+const flagCodes={
+"Россия":"ru","США":"us","Канада":"ca","Индия":"in","Бразилия":"br","Мексика":"mx","Польша":"pl","Украина":"ua","Китай":"cn","Турция":"tr","Греция":"gr","Португалия":"pt","Саудовская Аравия":"sa","Аргентина":"ar","Чили":"cl","ЮАР":"za","Египет":"eg","Индонезия":"id","Малайзия":"my","Таиланд":"th","Франция":"fr","Япония":"jp","Австралия":"au","Южная Корея":"kr","Нидерланды":"nl","Швеция":"se","Ирландия":"ie","Бельгия":"be","Австрия":"at","Дания":"dk","Финляндия":"fi","Израиль":"il","Новая Зеландия":"nz","Чехия":"cz","Венгрия":"hu","Германия":"de","Великобритания":"gb","Норвегия":"no","Швейцария":"ch","Катар":"qa","ОАЭ":"ae","Люксембург":"lu","Монако":"mc","Сингапур":"sg","Исландия":"is","Лихтенштейн":"li","Сан-Марино":"sm","Ватикан":"va","Мальта":"mt","Бруней":"bn","Румыния":"ro","Хорватия":"hr","Сербия":"rs","Словакия":"sk","Словения":"si","Эстония":"ee","Латвия":"lv","Литва":"lt","Кипр":"cy","Марокко":"ma","Тунис":"tn","Японский":"jp","Платиновый":"ru","Королевский":"gb","Дубай":"ae"
+};
+
+const prices={
+"Обычный":{price:100,color:"#BDBDBD",chance:"75%"},
+"Необычный":{price:500,color:"#D0D0D0",chance:"18%"},
+"Редкий":{price:2000,color:"#E0E0E0",chance:"5%"},
+"Эпический":{price:10000,color:"#FFFFFF",chance:"1,5%"},
+"Легендарный":{price:50000,color:"#FFFFFF",chance:"0,45%"},
+"Мифический":{price:250000,color:"#FFFFFF",chance:"0,049%"},
+"Дубай 888":{price:1000000,color:"#FFFFFF",chance:"Гарантия 1500"},
+"Анонимный 888":{price:1000000,color:"#FFFFFF",chance:"Гарантия 1500"},
+"Платиновый 777":{price:1000000,color:"#DADADA",chance:"Гарантия 1500"},
+"Японский 000":{price:1000000,color:"#EAEAEA",chance:"Гарантия 1500"},
+"Королевский 999":{price:1000000,color:"#FFFFFF",chance:"Гарантия 1500"},
+"Абсолютный 888":{price:10000000,color:"#FFFFFF",chance:"Эксклюзив"}
+};
+
+const potionData={
+discount:{name:"Зелье скидки",icon:"🛒",price:25000,description:"Покупки в магазине дешевле на 50%"},
+luck:{name:"Зелье удачи",icon:"🍀",price:40000,description:"Шанс редких и особых номеров увеличен"},
+sell:{name:"Зелье продажи",icon:"💰",price:30000,description:"Продажа номеров приносит в 2 раза больше монет"},
+doubleCoins:{name:"Золотое зелье",icon:"🪙",price:35000,description:"В 2 раза больше монет за прокрутку"},
+fast:{name:"Зелье скорости",icon:"⚡",price:20000,description:"Анимация прокрутки становится быстрее"},
+antiCommon:{name:"Зелье охотника",icon:"🎯",price:60000,description:"Обычные номера не выпадают"},
+potionDiscount:{name:"Зелье алхимика",icon:"🧪",price:50000,description:"Все зелья дешевле на 50%"},
+master:{name:"Зелье мастера",icon:"👑",price:80000,description:"Дополнительный бонус к продаже +50%"}
+};
+
+function getHTML(){
+return `
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark}
+body{margin:0;padding:16px 15px 100px;background:#050505;color:#F5F5F5;font-family:-apple-system,BlinkMacSystemFont,sans-serif}
+button{font-family:inherit;cursor:pointer}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.logo{font-size:20px;font-weight:950;letter-spacing:1px;color:#FFF}
+.sub{font-size:9px;color:#858585;margin-top:5px;letter-spacing:2px}
+.balance{background:#171717;border:1px solid #555;padding:11px 13px;border-radius:13px;color:#FFF;font-weight:900;white-space:nowrap;font-size:13px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.stat{background:#111;border:1px solid #333;padding:13px;border-radius:15px}
+.muted{font-size:9px;color:#999;letter-spacing:1.5px}
+.big{font-size:23px;font-weight:900;margin-top:6px}
+.section{font-size:10px;color:#AAA;margin:22px 0 11px;font-weight:900;letter-spacing:1.5px}
+.card{background:linear-gradient(145deg,#191919,#090909);border:1px solid #555;border-radius:22px;padding:23px 15px;text-align:center;box-shadow:0 12px 35px #000}
+.countryTag{display:flex;align-items:center;justify-content:center;gap:9px;background:#242424;color:#FFF;padding:8px 13px;border-radius:20px;font-size:11px;font-weight:850;margin:0 auto 15px;width:max-content;max-width:100%}
+.flag{width:29px;height:20px;object-fit:cover;border-radius:4px;box-shadow:0 1px 5px #0008;vertical-align:middle;flex-shrink:0}
+.flag.large{width:38px;height:26px}
+.number{font-size:24px;font-weight:950;margin:17px 0;letter-spacing:.5px;overflow-wrap:anywhere}
+.rarity{font-size:11px;letter-spacing:1.5px;font-weight:900}
+.price{font-size:12px;color:#DDD;margin-top:11px}
+.primary{border:1px solid #FFF;border-radius:13px;padding:16px;font-weight:950;font-size:12px;width:100%;margin-top:10px;background:#FFF;color:#050505}
+.secondary{background:#171717;color:#F4F4F4;border:1px solid #555;border-radius:12px;padding:13px;font-size:11px;font-weight:850}
+.danger{background:#292929;color:#FFF;border:1px solid #777}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.item{background:#111;border:1px solid #333;border-radius:15px;padding:12px;min-width:0}
+.item .num{font-size:13px;font-weight:900;margin:10px 0;overflow-wrap:anywhere}
+.small{font-size:10px;color:#AAA;line-height:1.6}
+.item button{width:100%;margin-top:9px;padding:11px;font-size:10px}
+.gold{color:#FFF}
+.special{background:linear-gradient(145deg,#242424,#0B0B0B);border:1px solid #888}
+.footer{text-align:center;color:#777;font-size:9px;margin-top:22px;letter-spacing:1px}
+.empty{padding:24px;text-align:center;color:#AAA;font-size:12px;line-height:1.8}
+.progress{height:8px;background:#292929;border-radius:10px;overflow:hidden;margin:12px 0}
+.progressFill{height:100%;background:#FFF;border-radius:10px}
+.infoBox{background:#171717;border:1px solid #444;padding:14px;border-radius:14px;margin-top:10px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+button:active{opacity:.7;transform:scale(.99)}
+button:disabled{opacity:.45}
+#modal{position:fixed;inset:0;background:#000E;display:none;align-items:center;justify-content:center;padding:20px 12px;z-index:1000;backdrop-filter:blur(8px)}
+#modal.open{display:flex}
+.modalBox{width:100%;max-width:520px;max-height:84vh;background:#0B0B0B;border:1px solid #555;border-radius:22px;overflow:hidden;display:flex;flex-direction:column}
+.modalHead{display:flex;align-items:center;justify-content:space-between;padding:15px 17px;background:#171717;border-bottom:1px solid #333;flex-shrink:0}
+.modalTitle{font-size:12px;font-weight:950;letter-spacing:1.5px}
+.close{width:35px;height:35px;padding:0;margin:0;border-radius:10px;background:#333;color:#FFF;font-size:22px;line-height:35px;border:0}
+#modalContent{padding:15px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#modalContent .section{margin-top:3px}
+#modalContent .grid{margin-top:10px}
+#modalContent .item{margin-bottom:0}
+#modalContent .primary{margin-top:10px}
+#modalContent input,#modalContent select{width:100%;padding:12px;border-radius:10px;background:#171717;border:1px solid #555;color:white;margin-top:10px;font-size:13px}
+#modalContent input[type=range]{padding:0}
+.bottomNav{position:fixed;bottom:0;left:0;right:0;z-index:500;display:grid;grid-template-columns:repeat(5,1fr);column-gap:var(--nav-gap,5px);background:#090909F5;border-top:1px solid #333;padding:9px 5px calc(9px + env(safe-area-inset-bottom));backdrop-filter:blur(12px)}
+.navBtn{background:transparent;border:0;color:#888;font-size:9px;font-weight:850;padding:7px 2px;display:flex;flex-direction:column;align-items:center;gap:5px}
+.navBtn .symbol{font-size:19px;line-height:20px}
+.navBtn.active{color:#FFF}
+.devTag{display:inline-block;padding:5px 8px;border-radius:7px;background:#292929;color:#FFF;font-size:9px;font-weight:900}
+.roulette{position:relative;margin:17px 0 8px;height:92px;border:1px solid #777;border-radius:15px;background:#050505;overflow:hidden;display:flex;align-items:center;box-shadow:inset 0 0 22px #000}
+.rouletteTrack{display:flex;align-items:center;gap:9px;white-space:nowrap;will-change:transform;padding-left:4px}
+.rouletteTile{width:126px;height:66px;flex-shrink:0;border:1px solid #555;border-radius:11px;background:linear-gradient(145deg,#242424,#101010);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#FFF}
+.rouletteTile .tileCountry{font-size:9px;color:#AAA}
+.rouletteTile .tileNumber{font-size:13px;font-weight:950;letter-spacing:.2px}
+.rouletteTile .tileRarity{font-size:8px;color:#DDD}
+.rouletteMarker{position:absolute;z-index:3;top:0;bottom:0;left:50%;width:3px;transform:translateX(-50%);background:#FFF}
+.rouletteMarker:before,.rouletteMarker:after{content:"";position:absolute;left:50%;transform:translateX(-50%);border-left:7px solid transparent;border-right:7px solid transparent}
+.rouletteMarker:before{top:0;border-top:9px solid #FFF}
+.rouletteMarker:after{bottom:0;border-bottom:9px solid #FFF}
+.roulette:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#050505 0%,transparent 14%,transparent 86%,#050505 100%);pointer-events:none;z-index:2}
+.spinStatus{font-size:10px;color:#CCC;text-align:center;margin-top:9px;letter-spacing:1px;min-height:14px}
+.spinControls{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}
+.spinControls button{margin:0;min-width:0;padding:14px 7px;font-size:10px;line-height:1.3}
+.fastButton{background:#171717;color:#FFF;border:1px solid #555;border-radius:13px;font-weight:950}
+.fastButton.on{background:#FFF;color:#050505;border-color:#FFF}
+.ratingBox{margin-top:10px;padding:10px;border-radius:12px;background:#171717;border:1px solid #444;font-size:11px;color:#CCC}
+.ratingScore{font-size:15px;font-weight:950;color:#FFF;margin-top:4px}
+.potionRow{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:9px;padding:10px 11px;background:#111;border:1px solid #333;border-radius:12px;margin-bottom:7px}
+.potionRow .potionIcon{font-size:21px;text-align:center}
+.potionRow .potionName{font-size:11px;font-weight:900}
+.potionRow .potionCost{font-size:10px;color:#DDD;margin-top:3px}
+.potionRow button{margin:0;width:auto;padding:9px 12px;font-size:9px;white-space:nowrap}
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#171717;border:1px solid #444;padding:14px;border-radius:14px;margin-top:10px}
+.switch{width:48px;height:27px;border-radius:20px;background:#555;padding:3px;transition:.2s;flex-shrink:0}
+.switch:after{content:"";display:block;width:21px;height:21px;border-radius:50%;background:#FFF;transition:.2s}
+.switch.on{background:#FFF}
+.switch.on:after{transform:translateX(21px);background:#111}
+.guaranteeRow{padding:10px;background:#111;border:1px solid #333;border-radius:12px;margin-top:8px}
+.guaranteeTitle{display:flex;justify-content:space-between;gap:8px;font-size:10px;font-weight:900}
+.guaranteeBar{height:7px;background:#292929;border-radius:9px;overflow:hidden;margin-top:8px}
+.guaranteeBar span{display:block;height:100%;background:#FFF;border-radius:9px}
+@keyframes upgradeSpin{from{transform:rotate(0deg)}to{transform:rotate(var(--upgrade-end, 1440deg))}}
+.upgradeWheel{width:230px;height:230px;margin:12px auto 4px;position:relative;display:grid;place-items:center}.upgradeWheel svg{width:100%;height:100%;overflow:visible}.upgradePointer{position:absolute;left:calc(50% - 2px);top:2px;width:4px;height:25px;background:#F2C94C;border-radius:4px;transform-origin:50% 112px;box-shadow:0 0 10px #F2C94C;animation:none}.upgradePointer:after{content:"";position:absolute;top:17px;left:-5px;border-left:7px solid transparent;border-right:7px solid transparent;border-top:10px solid #F2C94C}.upgradeWheel.spinning .upgradePointer{animation:upgradeSpin 3.2s cubic-bezier(.12,.72,.16,1) 1 forwards}.upgradeWheelResult{font-size:12px;font-weight:900;text-align:center;min-height:18px;margin:6px 0}.upgradePick{background:#121212;border:1px solid #444;border-radius:13px;padding:12px;margin-top:9px}.upgradePick strong{display:block;font-size:10px;color:#AAA;margin-bottom:7px}.upgradePick .picked{font-size:14px;font-weight:950;overflow-wrap:anywhere}.upgradeTools{display:grid;grid-template-columns:1fr 1fr;gap:8px}.upgradeTools input,.upgradeTools select{width:100%;min-width:0;padding:11px 9px;border-radius:10px;background:#171717;border:1px solid #555;color:#FFF;font-size:11px}.upgradeChoices{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px}.upgradeChoice{background:#141414;border:1px solid #444;border-radius:11px;padding:10px;text-align:left;color:#FFF;min-width:0}.upgradeChoice.selected{border:2px solid #36C978;background:#102017}.upgradeChoice .ucNum{font-size:11px;font-weight:950;overflow-wrap:anywhere;margin:5px 0}.upgradeChance{width:100%;accent-color:#36C978;margin:12px 0}.upgradeChanceLabel{display:flex;justify-content:space-between;font-size:11px;font-weight:900}.upgradeStart{background:#36C978!important;color:#06150B!important;border:0!important}.aboutHero{padding:20px;text-align:center;border-radius:17px;background:linear-gradient(145deg,#292929,#111);border:1px solid #888}
+.aboutNumber{font-size:27px;font-weight:950;color:#FFF;letter-spacing:1px;margin:15px 0}
+.aboutPrice{font-size:17px;font-weight:950;color:#FFF;margin-top:8px}
+.marketCategories{display:flex;gap:7px;overflow-x:auto;padding:3px 1px 10px;margin-top:10px;scrollbar-width:none}
+.marketCategories::-webkit-scrollbar{display:none}
+.marketCategory{flex:0 0 auto;background:#151515;color:#AAA;border:1px solid #444;border-radius:20px;padding:10px 13px;font-size:10px;font-weight:850}
+.marketCategory.selected{background:#EEE;color:#111;border-color:#EEE}
+.marketTools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.marketTools input,.marketTools select{min-width:0;width:100%;margin:0!important;padding:12px 9px!important;font-size:11px!important}
+.marketCount{font-size:10px;color:#999;margin:12px 2px}
+.shopItem{cursor:pointer;transition:background .15s}
+.shopItem:active{background:#222}
+.shopBuy{background:#E8E0BD!important;color:#242116!important;border:1px solid #CFC49A!important;border-radius:12px;padding:14px!important;font-size:11px!important;font-weight:950!important}
+.shopBuy:active{background:#D8CEA9!important}
+.marketDetail{padding:20px 15px;background:linear-gradient(145deg,#202020,#0D0D0D);border:1px solid #555;border-radius:18px;text-align:center}
+.marketDetailNumber{font-size:27px;font-weight:950;letter-spacing:.5px;margin:20px 0;overflow-wrap:anywhere}
+.marketDetailPrice{font-size:20px;font-weight:950;margin-top:13px}
+
+.marketBack{width:100%;margin-top:10px}
+.tradeBot{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px;background:#111;border:1px solid #444;border-radius:14px;margin-bottom:8px}
+.botAvatar{width:42px;height:42px;border-radius:13px;background:#242424;border:1px solid #777;display:grid;place-items:center;font-size:19px;font-weight:950}
+.tradeOffer{padding:13px;background:#111;border:1px solid #444;border-radius:14px;margin:9px 0}
+.tradeValue{font-size:12px;font-weight:950;margin-top:8px}
+.tradeGood{color:#A8D8B0}.tradeBad{color:#E3A0A0}.tradeEven{color:#DDD}
+.tradeCheck{display:flex;align-items:center;gap:9px;padding:9px;background:#171717;border:1px solid #333;border-radius:10px;margin:6px 0;font-size:11px}
+.tradeCheck input{width:auto!important;margin:0!important}
+.tradeNotice{padding:11px;border:1px solid #666;background:#191919;border-radius:12px;font-size:10px;line-height:1.6;margin:10px 0}
+.numberLevel{display:inline-block;margin:5px 0;padding:4px 8px;border:1px solid #777;border-radius:7px;background:#222;color:#FFF;font-size:9px;font-weight:950;letter-spacing:.5px}
+.levelActions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.levelActions button{margin:0!important;padding:10px 5px!important;font-size:9px!important}
+.taskCard{padding:12px;background:#111;border:1px solid #444;border-radius:13px;margin:8px 0}
+.taskBar{height:7px;background:#292929;border-radius:8px;overflow:hidden;margin:8px 0}
+.taskBar span{display:block;height:100%;background:#FFF;border-radius:8px}
+.recordRow{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #292929;font-size:10px}
+
+</style>
+</head>
+<body>
+
+<div class="top">
+ <div><div class="logo">NUMBER ONE</div><div class="sub">COLLECT • REBIRTH</div></div>
+ <div class="balance">₽ <span id="coins">${db.coins.toLocaleString("ru-RU")}</span></div>
+</div>
+
+<div class="stats">
+ <div class="stat"><div class="muted">ПРОКРУТКИ</div><div class="big" id="spins">${db.spins}</div></div>
+ <div class="stat"><div class="muted">ПЕРЕРОЖДЕНИЯ</div><div class="big" id="rebirths">${db.rebirths}</div></div>
+</div>
+
+<div class="section">ГЕНЕРАТОР НОМЕРОВ</div>
+<div class="card">
+ <div class="countryTag" id="country">МИРОВОЙ РЫНОК</div>
+ <div class="muted">СЛУЧАЙНЫЙ КОЛЛЕКЦИОННЫЙ НОМЕР</div>
+ <div class="number" id="number">+00 000 000 0000</div>
+ <div class="rarity" id="rarity">ОЖИДАНИЕ</div>
+ <div class="price" id="price">Бесплатная прокрутка</div>
+ <div class="ratingBox" id="numberRating">ОЦЕНКА НОМЕРА<div class="ratingScore">Ожидание номера</div></div>
+</div>
+
+<div class="spinControls">
+ <button class="primary" id="spin" data-action="spin">ПРОКРУТИТЬ НОМЕР</button>
+ <button class="fastButton" id="fastButton" data-action="toggleFast">УСКОРЕНИЕ ⚡️<br><span id="fastState">ВЫКЛ</span></button>
+</div>
+
+<button class="primary upgradeStart" style="margin-top:14px" data-action="upgradeGame">АПГРЕЙД НОМЕРОВ  ↗</button>
+
+<div class="section">ГАРАНТИИ РЕДКОСТИ</div>
+<div class="item" id="guaranteePanel"></div>
+
+<div class="section">ТВОЙ ПРОГРЕСС</div>
+<div class="item">
+ <div class="row"><div class="small">БОНУС К ПРОДАЖЕ</div><div class="gold" id="bonus">+0%</div></div>
+ <div class="small" style="margin-top:8px">Перерождение увеличивает доход от продажи номеров.</div>
+ <div class="progress"><div class="progressFill" id="bonusBar" style="width:0%"></div></div>
+ <button class="secondary" style="width:100%" data-action="rebirth">ПЕРЕРОДИТЬСЯ</button>
+ <div class="small" id="rebirthHint" style="margin-top:9px"></div>
+</div>
+
+<div class="footer">NUMBER ONE</div>
+
+<div class="bottomNav" id="bottomNav">
+ <button class="navBtn active" data-action="home"><span class="symbol">⌂</span>ИГРА</button>
+ <button class="navBtn" data-action="market"><span class="symbol">▣</span>МАГАЗИН</button>
+ <button class="navBtn" data-action="collection"><span class="symbol">▤</span>КОЛЛЕКЦИЯ</button>
+ <button class="navBtn" data-action="potions"><span class="symbol">⚗</span>ЗЕЛЬЯ</button>
+ <button class="navBtn" data-action="more"><span class="symbol">☰</span>ЕЩЁ</button>
+</div>
+
+<div id="modal" onclick="outsideClose(event)">
+ <div class="modalBox">
+  <div class="modalHead"><div class="modalTitle" id="modalTitle">МАГАЗИН</div><button class="close" data-action="close">×</button></div>
+  <div id="modalContent"></div>
+ </div>
+</div>
+
+<script>
+let coins=${db.coins},spins=${db.spins},totalSpins=${db.totalSpins},earned=${db.earned},rebirths=${db.rebirths};
+let inventory=${JSON.stringify(db.inventory)};
+let history=${JSON.stringify(db.history)};
+let potions=${JSON.stringify(db.potions)};
+let active=${JSON.stringify(db.active)};
+let settingsData=${JSON.stringify(db.settings)};
+let pity=${JSON.stringify(db.pity)};
+let special1500Progress=${db.special1500Progress};
+let mythicClaimed=${db.mythicClaimed};
+let ultimate888Purchased=${db.ultimate888Purchased};
+let offers=${JSON.stringify(db.marketOffers||[])};
+let marketLastRefresh=${Number(db.marketLastRefresh)||0};
+const MARKET_REFRESH_INTERVAL=15*60*1000;
+let tradeHistory=${JSON.stringify(db.tradeHistory||[])};
+let tradeOffers=${JSON.stringify(db.tradeOffers||[])};
+let dailyTaskDate=${JSON.stringify(db.dailyTaskDate||"")};
+let dailyTaskProgress=${JSON.stringify(db.dailyTaskProgress||{spins:0,sells:0,trades:0,merges:0})};
+let claimedDailyTasks=${JSON.stringify(db.claimedDailyTasks||[])};
+let totalTrades=${Number(db.totalTrades)||0};
+let totalMerges=${Number(db.totalMerges)||0};
+let records=${JSON.stringify(db.records||{bestCollection:0,bestBalance:0,bestNumberScore:0,bestTradeValue:0,bestRarity:"Обычный"})};
+let dailyClaimDate=${JSON.stringify(db.dailyClaimDate||"")};
+let favorites=${JSON.stringify(db.favorites||[])};
+let claimedAchievements=${JSON.stringify(db.claimedAchievements||[])};
+const prices=${JSON.stringify(prices)};
+const countries=${JSON.stringify(countries)};
+const flagCodes=${JSON.stringify(flagCodes)};
+const potionData=${JSON.stringify(potionData)};
+
+let spinning=false;
+let spinSequence=0;
+let finishedSequence=0;
+let devUnlocked=false;
+let devAttempts=0,devLockUntil=0;
+
+let marketCategory="Все";
+let marketSearch="";
+let marketSort="cheap";
+let selectedMarketIndex=null;
+let upgradeOwnedIndex=null,upgradeTargetId=null,upgradeCatalogCategory="Все",upgradeCatalogSearch="",upgradeWheelBusy=false;
+
+const marketCatalog=[
+ {number:"888 6691 7719",country:"Россия",rarity:"Легендарный",category:"Повторы"},
+ {number:"777 1234 7777",country:"Япония",rarity:"Легендарный",category:"Повторы"},
+ {number:"999 8888 9999",country:"Сингапур",rarity:"Мифический",category:"Повторы"},
+ {number:"111 2233 4444",country:"Россия",rarity:"Редкий",category:"Повторы"},
+ {number:"555 6677 8888",country:"Франция",rarity:"Эпический",category:"Повторы"},
+ {number:"222 3344 5566",country:"Германия",rarity:"Редкий",category:"Повторы"},
+ {number:"333 7777 3333",country:"США",rarity:"Легендарный",category:"Повторы"},
+ {number:"444 5555 6666",country:"Канада",rarity:"Эпический",category:"Повторы"},
+ {number:"121 3443 1212",country:"Япония",rarity:"Эпический",category:"Зеркальные"},
+ {number:"123 4432 1234",country:"Франция",rarity:"Редкий",category:"Зеркальные"},
+ {number:"987 6678 7899",country:"Германия",rarity:"Эпический",category:"Зеркальные"},
+ {number:"456 7887 6543",country:"Нидерланды",rarity:"Легендарный",category:"Зеркальные"},
+ {number:"123 4567 8901",country:"США",rarity:"Эпический",category:"Последовательности"},
+ {number:"987 6543 2109",country:"Канада",rarity:"Эпический",category:"Последовательности"},
+ {number:"234 5678 9012",country:"Австралия",rarity:"Редкий",category:"Последовательности"},
+ {number:"345 6789 0123",country:"Швеция",rarity:"Редкий",category:"Последовательности"},
+ {number:"121 2121 2121",country:"Япония",rarity:"Легендарный",category:"Симметричные"},
+ {number:"343 4343 4343",country:"Сингапур",rarity:"Легендарный",category:"Симметричные"},
+ {number:"909 0909 0909",country:"Исландия",rarity:"Эпический",category:"Симметричные"},
+ {number:"808 0808 0808",country:"Норвегия",rarity:"Эпический",category:"Симметричные"},
+ {number:"000 0000 0000",country:"Япония",rarity:"Мифический",category:"Особые"},
+ {number:"888 8888 8888",country:"Анонимный",rarity:"Анонимный 888",category:"Особые"},
+ {number:"777 7777 7777",country:"Платиновый",rarity:"Платиновый 777",category:"Особые"},
+ {number:"999 9999 9999",country:"Королевский",rarity:"Королевский 999",category:"Особые"},
+ {number:"246 8246 8246",country:"Швейцария",rarity:"Редкий",category:"Симметричные"},
+ {number:"112 2112 2112",country:"Бельгия",rarity:"Редкий",category:"Зеркальные"},
+ {number:"565 6565 6565",country:"Австрия",rarity:"Эпический",category:"Симметричные"},
+ {number:"147 0147 0147",country:"Монако",rarity:"Редкий",category:"Последовательности"},
+ {number:"369 0369 0369",country:"Люксембург",rarity:"Редкий",category:"Последовательности"},
+ {number:"101 0101 0101",country:"Дания",rarity:"Эпический",category:"Симметричные"}
+].map((n,i)=>({...n,id:"catalog_"+i}));
+
+function esc(s){
+ return String(s).replace(/[&<>"']/g,function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+ });
+}
+function money(n){return Math.floor(Number(n)||0).toLocaleString("ru-RU")+" ₽";}
+function multiplier(){return 1+rebirths*.25;}
+function isSpecial(r){return ["Дубай 888","Анонимный 888","Платиновый 777","Японский 000","Королевский 999","Абсолютный 888"].indexOf(r)>=0;}
+function isActive(type){return Number(active[type]||0)>Date.now();}
+function remaining(type){return Math.max(0,Number(active[type]||0)-Date.now());}
+function remainingText(type){let ms=remaining(type);return ms<=0?"Не активно":Math.ceil(ms/60000)+" мин.";}
+
+function sellPrice(r,level){
+ let p=(prices[r]||prices["Обычный"]).price*.5*multiplier()*(1+Math.max(0,(Number(level)||1)-1)*.15);
+ if(isActive("sell"))p*=2;
+ if(isActive("master"))p*=1.5;
+ return Math.floor(p);
+}
+function buyPrice(r){
+ let p=(prices[r]||prices["Обычный"]).price*3;
+ if(isActive("discount"))p*=.5;
+ return Math.floor(p);
+}
+function potionPrice(type){
+ let p=potionData[type].price;
+ if(isActive("potionDiscount"))p*=.5;
+ return Math.floor(p);
+}
+function flag(country,large){
+ if(country==="Анонимный")return '<span class="flag" style="display:inline-flex;align-items:center;justify-content:center;background:#DDD;color:#111;font-size:9px;font-weight:950">NO</span>';
+ let code=flagCodes[country];
+ if(!code)return "";
+ return '<img class="flag '+(large?'large':'')+'" src="https://flagcdn.com/w80/'+code+'.png" alt="">';
+}
+
+function evaluateNumber(number){
+ let d=String(number||"").replace(/\D/g,"");
+ if(!d)return {score:0,label:"Нет номера",detail:""};
+ let score=0,counts={};
+ for(let i=0;i<d.length;i++)counts[d[i]]=(counts[d[i]]||0)+1;
+ let maxRepeat=Math.max.apply(null,Object.keys(counts).map(k=>counts[k]));
+ let unique=Object.keys(counts).length;
+ if(unique===1)score=100;
+ else{
+  score+=Math.max(0,maxRepeat-1)*8;
+  if(unique<=2)score+=25;
+  if(unique===3)score+=13;
+  if(unique===4)score+=6;
+  if(d===d.split("").reverse().join(""))score+=35;
+  let half=Math.floor(d.length/2);
+  if(d.slice(0,half)===d.slice(-half))score+=25;
+  let longest=1,current=1,ascending=false,descending=false;
+  for(let i=1;i<d.length;i++){
+   let diff=Number(d[i])-Number(d[i-1]);
+   if(diff===1||diff===-1){
+    current++;
+    if(current>longest)longest=current;
+    if(diff===1)ascending=true;
+    if(diff===-1)descending=true;
+   }else current=1;
+  }
+  score+=Math.max(0,longest-2)*7;
+  let pairs=0;
+  for(let i=0;i<d.length-1;i+=2)if(d[i]===d[i+1])pairs++;
+  score+=pairs*5;
+  let triples=0;
+  for(let i=0;i<d.length-2;i++)if(d[i]===d[i+1]&&d[i]===d[i+2])triples++;
+  score+=triples*7;
+  let blocks={};
+  for(let i=0;i<d.length-1;i+=2){
+   let block=d.slice(i,i+2);
+   blocks[block]=(blocks[block]||0)+1;
+  }
+  Object.keys(blocks).forEach(k=>{if(blocks[k]>1)score+=(blocks[k]-1)*9;});
+  let repeatedPairs=0;
+  for(let i=0;i<d.length-3;i+=2)if(d.slice(i,i+2)===d.slice(i+2,i+4))repeatedPairs++;
+  score+=repeatedPairs*12;
+  let parts=String(number||"").split(" ");
+  if(parts.length>=3){
+   let a=parts[1]||"",b=parts[2]||"";
+   if(a===b.split("").reverse().join(""))score+=18;
+   if(a===b)score+=20;
+  }
+  if(ascending||descending)score+=5;
+  score=Math.min(99,score);
+ }
+ score=Math.max(1,Math.min(100,Math.round(score)));
+ let label="Обычный";
+ if(score>=95)label="Идеальный";
+ else if(score>=80)label="Легендарный";
+ else if(score>=65)label="Очень редкий";
+ else if(score>=45)label="Редкий";
+ else if(score>=25)label="Интересный";
+ let detail="Повторы цифр: "+maxRepeat+" · Разных цифр: "+unique;
+ if(unique===1)detail="Все цифры одинаковые";
+ else if(d===d.split("").reverse().join(""))detail="Зеркальная комбинация";
+ else if(maxRepeat>=5)detail="Много одинаковых цифр";
+ return {score:score,label:label,detail:detail};
+}
+
+function ratingHTML(number){
+ let r=evaluateNumber(number);
+ return '<div class="ratingBox" id="numberRating">ОЦЕНКА НОМЕРА<div class="ratingScore">'+r.score+'/100 · '+r.label+'</div><div class="small">'+esc(r.detail)+'</div></div>';
+}
+
+function updateRecords(){
+ records=records||{};
+ records.bestCollection=Math.max(Number(records.bestCollection)||0,inventory.length);
+ records.bestBalance=Math.max(Number(records.bestBalance)||0,coins);
+ records.bestNumberScore=Math.max(Number(records.bestNumberScore)||0,...inventory.map(n=>evaluateNumber(n.number).score));
+ records.bestTradeValue=Math.max(Number(records.bestTradeValue)||0,...inventory.map(n=>tradeItemValue(n)));
+ const rank={"Обычный":0,"Необычный":1,"Редкий":2,"Эпический":3,"Легендарный":4,"Мифический":5};
+ let best=records.bestRarity||"Обычный";
+ inventory.forEach(n=>{if((rank[n.rarity]??0)>(rank[best]??0))best=n.rarity;});
+ records.bestRarity=best;
+}
+function persist(){
+ updateRecords();
+ let state={
+  coins:coins,spins:spins,totalSpins:totalSpins,earned:earned,rebirths:rebirths,
+  inventory:inventory,
+  history:history,potions:potions,active:active,
+  settings:settingsData,pity:pity,
+  marketOffers:offers,marketLastRefresh:marketLastRefresh,tradeHistory:tradeHistory,tradeOffers:tradeOffers,
+  dailyTaskDate:dailyTaskDate,dailyTaskProgress:dailyTaskProgress,claimedDailyTasks:claimedDailyTasks,
+  totalTrades:totalTrades,totalMerges:totalMerges,records:records,
+  special1500Progress:special1500Progress,
+  special1500Claimed:false,
+  mythicClaimed:mythicClaimed,
+  ultimate888Purchased:ultimate888Purchased,
+  dailyClaimDate:dailyClaimDate,
+  favorites:favorites,
+  claimedAchievements:claimedAchievements
+ };
+ try{localStorage.setItem("NH_RU.json",JSON.stringify(state));}catch(e){}
+}
+
+function updateFastButton(){
+ let b=document.getElementById("fastButton");
+ if(!b)return;
+ b.classList.toggle("on",settingsData.fastSkip===true);
+ let s=document.getElementById("fastState");
+ if(s)s.textContent=settingsData.fastSkip?"ВКЛ":"ВЫКЛ";
+}
+
+function guaranteeHTML(){
+ const rows=[
+  ["unusual","Необычный",25],
+  ["rare","Редкий",50],
+  ["epic","Эпический",75],
+  ["legendary","Легендарный",100],
+  ["mythic","Уникальный мифический",1000]
+ ];
+ let out="";
+ rows.forEach(function(r){
+  let count=Math.min(Number(pity[r[0]])||0,r[2]);
+  let done=count>=r[2]||(r[0]==="mythic"&&mythicClaimed);
+  out+='<div class="guaranteeRow"><div class="guaranteeTitle"><span>'+r[1]+'</span><span>'+(done?"ПОЛУЧЕНО":count+" / "+r[2])+'</span></div><div class="guaranteeBar"><span style="width:'+(done?100:count/r[2]*100)+'%"></span></div></div>';
+ });
+ let specialCount=Math.min(special1500Progress,1500);
+ out+='<div class="guaranteeRow"><div class="guaranteeTitle"><span>ОСОБЫЙ ПРЕДМЕТ · 1500</span><span>'+specialCount+' / 1500</span></div><div class="guaranteeBar"><span style="width:'+(specialCount/1500*100)+'%"></span></div><div class="small" style="margin-top:7px">Следующая награда через '+(1500-specialCount)+' прокруток. После получения прогресс сбрасывается.</div><div class="small" style="margin-top:5px">888 Дубай · 888 Анонимный · 777 Платиновый · 000 Японский · 999 Королевский</div></div>';
+ return out;
+}
+
+function playerXP(){return Math.max(0,totalSpins+rebirths*250+Math.floor(earned/1000));}
+function playerLevel(){return 1+Math.floor(playerXP()/100);}
+function levelProgress(){return playerXP()%100;}
+function todayKey(){let d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();}
+function dailyReward(){return 2500+playerLevel()*250;}
+const dailyTaskDefinitions=[
+ {id:"spin5",title:"Пять прокруток",description:"Сделать 5 прокруток",key:"spins",target:5,reward:1500},
+ {id:"sell3",title:"Торговый день",description:"Продать 3 номера",key:"sells",target:3,reward:2500},
+ {id:"trade1",title:"Обмен опытом",description:"Завершить 1 трейд с ботом",key:"trades",target:1,reward:3000},
+ {id:"merge2",title:"Мастер коллекции",description:"Объединить 2 номера",key:"merges",target:2,reward:3500}
+];
+function ensureDailyTasks(){
+ const today=todayKey();
+ if(dailyTaskDate!==today){dailyTaskDate=today;dailyTaskProgress={spins:0,sells:0,trades:0,merges:0};claimedDailyTasks=[];}
+}
+function addDailyProgress(key,amount){
+ ensureDailyTasks();
+ dailyTaskProgress[key]=Math.max(0,Number(dailyTaskProgress[key])||0)+(Number(amount)||1);
+}
+function dailyTasksPage(){
+ ensureDailyTasks();
+ let completed=0,out='<div class="item"><div class="row"><b>ЕЖЕДНЕВНЫЕ ЗАДАНИЯ</b><span class="devTag">'+claimedDailyTasks.length+' / '+dailyTaskDefinitions.length+'</span></div><div class="small" style="margin-top:7px">Задания обновляются каждый день. Прогресс сохраняется.</div></div>';
+ dailyTaskDefinitions.forEach(t=>{
+  const progress=Math.min(t.target,Number(dailyTaskProgress[t.key])||0),done=progress>=t.target,claimed=claimedDailyTasks.includes(t.id);
+  if(done)completed++;
+  out+='<div class="taskCard"><div class="row"><b>'+esc(t.title)+'</b><span class="devTag">'+(claimed?'ЗАБРАНО':done?'ГОТОВО':'В ПРОЦЕССЕ')+'</span></div><div class="small">'+esc(t.description)+'</div><div class="taskBar"><span style="width:'+(progress/t.target*100)+'%"></span></div><div class="row"><span class="small">'+progress+' / '+t.target+' · Награда '+money(t.reward)+'</span>'+(done&&!claimed?'<button class="primary" style="width:auto;margin:0;padding:9px 12px" data-action="claimDailyTask" data-id="'+t.id+'">ЗАБРАТЬ</button>':'')+'</div></div>';
+ });
+ out+='<div class="small" style="margin-top:10px">Выполнено заданий: '+completed+' из '+dailyTaskDefinitions.length+'.</div>';
+ openModal("ЕЖЕДНЕВНЫЕ ЗАДАНИЯ",out);persist();
+}
+function claimDailyTask(id){
+ ensureDailyTasks();
+ const task=dailyTaskDefinitions.find(t=>t.id===id);
+ if(!task||claimedDailyTasks.includes(id)||(Number(dailyTaskProgress[task.key])||0)<task.target){dailyTasksPage();return;}
+ claimedDailyTasks.push(id);coins+=task.reward;addHistory(null,"Ежедневное задание: "+task.title+" · "+money(task.reward));persist();update();dailyTasksPage();
+}
+function collectionBookPage(){
+ const rarityOrder=["Обычный","Необычный","Редкий","Эпический","Легендарный","Мифический"];
+ let out='<div class="item"><b>КНИГА КОЛЛЕКЦИИ</b><div class="small" style="margin-top:7px">Собирай номера каждой редкости. Уникальные экземпляры считаются отдельно.</div></div>';
+ rarityOrder.forEach(r=>{
+  const all=inventory.filter(n=>n.rarity===r),unique=new Set(all.map(n=>n.number)).size;
+  const p=prices[r]||prices["Обычный"];
+  out+='<div class="taskCard"><div class="row"><b>'+esc(r)+'</b><b>'+all.length+' шт.</b></div><div class="small">Уникальных номеров: '+unique+' · Базовая стоимость: '+money(p.price)+'</div></div>';
+ });
+ const special=inventory.filter(n=>isSpecial(n.rarity));
+ out+='<div class="taskCard"><div class="row"><b>ОСОБЫЕ НОМЕРА</b><b>'+special.length+' шт.</b></div><div class="small">'+(special.length?special.map(n=>esc(n.number)+' · '+esc(n.rarity)).join('<br>'):'Пока нет особых номеров.')+'</div></div>';
+ openModal("КНИГА КОЛЛЕКЦИИ",out);
+}
+function dailyPage(){
+ let claimed=dailyClaimDate===todayKey();
+ let out='<div class="aboutHero"><div class="small">ЕЖЕДНЕВНЫЙ БОНУС</div><div class="aboutNumber">+'+money(dailyReward())+'</div><div class="small">Награда увеличивается с уровнем игрока.</div></div>';
+ out+='<div class="infoBox"><div class="row"><span class="small">Статус</span><b>'+(claimed?'УЖЕ ПОЛУЧЕНО СЕГОДНЯ':'ДОСТУПНО')+'</b></div><div class="small" style="margin-top:8px">Следующая награда будет доступна после смены дня.</div></div>';
+ out+='<button class="primary" style="width:100%" data-action="claimDaily" '+(claimed?'disabled':'')+'>'+(claimed?'НАГРАДА ПОЛУЧЕНА':'ЗАБРАТЬ НАГРАДУ')+'</button>';
+ openModal("ЕЖЕДНЕВНАЯ НАГРАДА",out);
+}
+function claimDaily(){
+ if(dailyClaimDate===todayKey()){dailyPage();return;}
+ let reward=dailyReward();coins+=reward;dailyClaimDate=todayKey();
+ addHistory(null,"Ежедневная награда: "+money(reward));persist();update();dailyPage();
+}
+function achievementList(){
+ let rareCount=inventory.filter(n=>["Редкий","Эпический","Легендарный","Мифический"].includes(n.rarity)||isSpecial(n.rarity)).length;
+ let countriesFound=new Set(inventory.map(n=>n.country)).size;
+ return [
+  {id:"first_spin",name:"Первый запуск",desc:"Сделать 1 прокрутку",reward:500,done:totalSpins>=1},
+  {id:"spins_10",name:"Разогрев",desc:"Сделать 10 прокруток",reward:1500,done:totalSpins>=10},
+  {id:"spins_100",name:"Коллекционер попыток",desc:"Сделать 100 прокруток",reward:7500,done:totalSpins>=100},
+  {id:"spins_1000",name:"Тысяча попыток",desc:"Сделать 1000 прокруток",reward:25000,done:totalSpins>=1000},
+  {id:"items_10",name:"Первая коллекция",desc:"Собрать 10 номеров",reward:2500,done:inventory.length>=10},
+  {id:"countries_5",name:"Путешественник",desc:"Найти номера из 5 стран",reward:5000,done:countriesFound>=5},
+  {id:"rare_5",name:"Охотник за редкостями",desc:"Получить 5 редких или выше",reward:8000,done:rareCount>=5},
+  {id:"rebirth_1",name:"Новая глава",desc:"Совершить первое перерождение",reward:10000,done:rebirths>=1},
+  {id:"earned_100k",name:"Торговец",desc:"Заработать 100 000 монет на продажах",reward:15000,done:earned>=100000},
+  {id:"special_1",name:"Особая находка",desc:"Получить особый номер",reward:20000,done:inventory.some(n=>isSpecial(n.rarity))}
+ ];
+}
+function achievementsPage(){
+ let list=achievementList(),done=list.filter(a=>a.done).length;
+ let out='<div class="item"><div class="row"><b>ДОСТИЖЕНИЯ</b><b>'+done+' / '+list.length+'</b></div><div class="progress"><div class="progressFill" style="width:'+(done/list.length*100)+'%"></div></div></div>';
+ list.forEach(a=>{
+  let claimed=claimedAchievements.includes(a.id);
+  out+='<div class="item" style="margin-top:8px"><div class="row"><b>'+esc(a.name)+'</b><span class="devTag">'+(claimed?'ПОЛУЧЕНО':a.done?'ГОТОВО':'ЗАКРЫТО')+'</span></div><div class="small" style="margin-top:7px">'+esc(a.desc)+'</div><div class="row" style="margin-top:9px"><span class="small">Награда: '+money(a.reward)+'</span>'+(a.done&&!claimed?'<button class="primary" data-action="claimAchievement" data-id="'+a.id+'">ЗАБРАТЬ</button>':'')+'</div></div>';
+ });
+ openModal("ДОСТИЖЕНИЯ",out);
+}
+function claimAchievement(id){
+ let a=achievementList().find(x=>x.id===id);
+ if(!a||!a.done||claimedAchievements.includes(id)){achievementsPage();return;}
+ claimedAchievements.push(id);coins+=a.reward;addHistory(null,"Достижение: "+a.name+" • "+money(a.reward));persist();update();achievementsPage();
+}
+function countryAlbum(){
+ let found=new Map();inventory.forEach(n=>{if(countries.some(c=>c[0]===n.country))found.set(n.country,(found.get(n.country)||0)+1);});
+ let out='<div class="item"><div class="row"><b>АЛЬБОМ СТРАН</b><b>'+found.size+' / '+countries.length+'</b></div><div class="progress"><div class="progressFill" style="width:'+(found.size/countries.length*100)+'%"></div></div><div class="small">Страна открывается после получения первого номера из неё.</div></div><div class="grid">';
+ countries.forEach(c=>{let count=found.get(c[0])||0;out+='<div class="item"><div style="font-weight:850">'+(count?flag(c[0],false):'')+' '+(count?esc(c[0]):'???')+'</div><div class="small">'+(count?esc(c[1])+' · '+count+' шт.':'Ещё не открыта')+'</div><div class="small">'+esc(c[2])+'</div></div>';});
+ out+='</div>';openModal("АЛЬБОМ СТРАН",out);
+}
+function toggleFavorite(i){
+ let n=inventory[i];if(!n)return;let id=String(n.id);
+ if(favorites.includes(id))favorites=favorites.filter(x=>x!==id);else favorites.push(id);
+ persist();collection();
+}
+function favoritesPage(){
+ let list=inventory.map((n,i)=>({n,i})).filter(x=>favorites.includes(String(x.n.id)));
+ let out='<div class="section">ИЗБРАННЫЕ НОМЕРА • '+list.length+'</div>';
+ if(!list.length)out+='<div class="empty">Здесь пока пусто. Добавляй номера в избранное из коллекции.</div>';
+ else{out+='<div class="grid">';list.forEach(x=>{let n=x.n;out+='<div class="item"><div class="small">'+flag(n.country,false)+' '+esc(n.country)+'</div><div class="num">'+esc(n.number)+'</div><div class="small">'+esc(n.rarity)+'</div><button class="secondary" data-action="favorite" data-index="'+x.i+'">УБРАТЬ ИЗ ИЗБРАННОГО</button><button class="secondary danger" data-action="sell" data-index="'+x.i+'">ПРОДАТЬ</button></div>';});out+='</div>';}
+ openModal("ИЗБРАННОЕ",out);
+}
+
+function update(){
+ document.getElementById("coins").textContent=coins.toLocaleString("ru-RU");
+ document.getElementById("spins").textContent=spins;
+ document.getElementById("rebirths").textContent=rebirths;
+ document.getElementById("bonus").textContent="+"+(rebirths*25)+"%";
+ document.getElementById("bonusBar").style.width=Math.min(100,rebirths*10)+"%";
+ let req=rebirthRequirement();
+ document.getElementById("rebirthHint").textContent=rebirths>=10?"Достигнут максимум перерождений.":"Для следующего перерождения: "+money(req.coins)+" и "+req.spins+" прокруток. Квест 1500: "+special1500Progress+"/1500.";
+ document.getElementById("bottomNav").style.setProperty("--nav-gap",(Number(settingsData.spacing)||0)+"px");
+ document.getElementById("guaranteePanel").innerHTML=guaranteeHTML();
+ updateFastButton();
+ let level=playerLevel(),xp=levelProgress();
+ let ln=document.getElementById("levelName"),lx=document.getElementById("levelXP"),lb=document.getElementById("levelBar"),lh=document.getElementById("levelHint");
+ if(ln)ln.textContent="УРОВЕНЬ "+level;
+ if(lx)lx.textContent=xp+" / 100 XP";
+ if(lb)lb.style.width=xp+"%";
+ if(lh)lh.textContent="До уровня "+(level+1)+": "+(100-xp)+" XP. Текущий ранг: "+(level>=25?"ЭЛИТА":level>=10?"МАСТЕР":level>=5?"ПРОФИ":"НОВИЧОК");
+}
+function openModal(title,html){
+ document.getElementById("modalTitle").textContent=title;
+ document.getElementById("modalContent").innerHTML=html;
+ document.getElementById("modal").classList.add("open");
+}
+function closeModal(){document.getElementById("modal").classList.remove("open");devUnlocked=false;}
+function outsideClose(e){if(e.target.id==="modal")closeModal();}
+function digits(n){let s="";for(let i=0;i<n;i++)s+=Math.floor(Math.random()*10);return s;}
+
+function formatNumber(c){
+ let d=digits(10);
+ if(c[1]==="+1")return "+1 "+d.slice(0,3)+" "+d.slice(3,6)+" "+d.slice(6);
+ if(c[1]==="+7")return "+7 "+d.slice(0,3)+" "+d.slice(3,6)+" "+d.slice(6,8)+" "+d.slice(8);
+ if(c[1]==="+44")return "+44 7"+d.slice(0,3)+" "+d.slice(3,6)+" "+d.slice(6,9);
+ if(c[1]==="+49")return "+49 15"+d.slice(0,2)+" "+d.slice(2,6)+" "+d.slice(6,9);
+ if(c[1]==="+33")return "+33 6 "+d.slice(0,2)+" "+d.slice(2,4)+" "+d.slice(4,6)+" "+d.slice(6,8);
+ if(c[1]==="+81")return "+81 90 "+d.slice(0,4)+" "+d.slice(4,8);
+ if(c[1]==="+65")return "+65 "+d.slice(0,4)+" "+d.slice(4,8);
+ return c[1]+" "+d.slice(0,3)+" "+d.slice(3,6)+" "+d.slice(6,9);
+}
+
+function generatePatternDigits(){
+ const patterns=[
+ "66917719","12347777","12123434","98766789","11223344",
+ "77886699","13572468","43211234","90908080","11123456",
+ "66778899","00001111","55665566","12344321","87655678",
+ "11221122","99889988","10101010","12121212","34343434",
+ "56565656","78787878","11112222","33334444","55556666",
+ "77778888","99990000","12345678","87654321","24682468",
+ "13571357","14701470","25802580","36903690","66776677",
+ "88998899","22112211","44554455","77887788","99009900"
+ ];
+ let roll=Math.random();
+ if(roll<0.25){
+  let a=String(Math.floor(Math.random()*10));
+  let b=String(Math.floor(Math.random()*10));
+  let c=String(Math.floor(Math.random()*10));
+  let d=String(Math.floor(Math.random()*10));
+  return a+a+b+b+c+c+d+d;
+ }
+ if(roll<0.40){
+  let half=digits(4);
+  return half+half.split("").reverse().join("");
+ }
+ if(roll<0.55){
+  let half=digits(4);
+  return half+half;
+ }
+ return patterns[Math.floor(Math.random()*patterns.length)];
+}
+function makeRareNumber(prefix){
+ let suffix=generatePatternDigits();
+ return prefix+" "+suffix.slice(0,4)+" "+suffix.slice(4,8);
+}
+function generateSpecialItem(){
+ const special=[
+  {prefix:"888",country:"Дубай",rarity:"Дубай 888"},
+  {prefix:"888",country:"Анонимный",rarity:"Анонимный 888"},
+  {prefix:"777",country:"Платиновый",rarity:"Платиновый 777"},
+  {prefix:"000",country:"Японский",rarity:"Японский 000"},
+  {prefix:"999",country:"Королевский",rarity:"Королевский 999"}
+ ];
+ let item={...special[Math.floor(Math.random()*special.length)]};
+ return {number:makeRareNumber(item.prefix),country:item.country,rarity:item.rarity,id:Date.now()+Math.random()};
+}
+function generate1500Special(){
+ let n=generateSpecialItem();
+ n.guaranteed1500=true;
+ return n;
+}
+function generateUniqueMythic(){
+ return {number:"000 000 0000",country:"Уникальный",rarity:"Мифический",id:Date.now()+Math.random(),uniqueMythic:true};
+}
+function generate(){
+ let specialChance=isActive("luck")?10:5;
+ let specialRoll=Math.floor(Math.random()*100000);
+ if(specialRoll<specialChance)return generateSpecialItem();
+
+ let weights=[75000,18000,5000,1500,450,49];
+ if(isActive("luck"))weights=[75000,18000,10000,3000,900,98];
+ if(isActive("antiCommon"))weights[0]=0;
+
+ let total=weights.reduce((a,b)=>a+b,0);
+ let roll=Math.random()*total;
+ let rarityNames=["Обычный","Необычный","Редкий","Эпический","Легендарный","Мифический"];
+ let rarity="Мифический";
+
+ for(let i=0;i<weights.length;i++){
+  roll-=weights[i];
+  if(roll<0){rarity=rarityNames[i];break;}
+ }
+ if(rarity==="Мифический"&&mythicClaimed)rarity="Легендарный";
+ let pool=countries.filter(c=>c[2]===rarity);
+ let c=pool[Math.floor(Math.random()*pool.length)]||countries[0];
+ return {number:formatNumber(c),country:c[0],rarity:rarity,id:Date.now()+Math.random()};
+}
+function addHistory(n,action){
+ history.unshift({
+  number:n&&n.number?n.number:"",
+  country:n&&n.country?n.country:"",
+  rarity:n&&n.rarity?n.rarity:"",
+  action:action,
+  date:new Date().toLocaleString("ru-RU")
+ });
+ history=history.slice(0,100);
+}
+function show(n){
+ document.getElementById("number").textContent=n.number;
+ document.getElementById("country").innerHTML=flag(n.country,true)+" "+esc(n.country);
+ document.getElementById("rarity").textContent=n.rarity.toUpperCase();
+ document.getElementById("rarity").style.color=(prices[n.rarity]||prices["Обычный"]).color;
+ document.getElementById("price").textContent="Продажа: "+money(sellPrice(n.rarity,n.level));
+ document.getElementById("numberRating").outerHTML=ratingHTML(n.number);
+}
+function hideResult(){
+ document.getElementById("number").textContent="••• ••• ••••";
+ document.getElementById("country").textContent="НОМЕР ГЕНЕРИРУЕТСЯ";
+ document.getElementById("rarity").textContent="ОЖИДАНИЕ РЕЗУЛЬТАТА";
+ document.getElementById("rarity").style.color="#FFF";
+ document.getElementById("price").textContent="Результат появится после остановки";
+ document.getElementById("numberRating").innerHTML='ОЦЕНКА НОМЕРА<div class="ratingScore">Скрыто до завершения</div>';
+}
+function rouletteHTML(){
+ return '<div class="roulette" id="roulette"><div class="rouletteTrack" id="rouletteTrack"></div><div class="rouletteMarker"></div></div><div class="spinStatus" id="spinStatus">ПОИСК НОМЕРА...</div>';
+}
+function makeRarityWinner(rarity){
+ let pool=countries.filter(c=>c[2]===rarity);
+ let c=pool[Math.floor(Math.random()*pool.length)]||countries[0];
+ return {number:formatNumber(c),country:c[0],rarity:rarity,id:Date.now()+Math.random(),guaranteed:true};
+}
+function applyPity(winner){
+ const tiers=[
+  {key:"unusual",threshold:25,rarity:"Необычный",rank:1},
+  {key:"rare",threshold:50,rarity:"Редкий",rank:2},
+  {key:"epic",threshold:75,rarity:"Эпический",rank:3},
+  {key:"legendary",threshold:100,rarity:"Легендарный",rank:4}
+ ];
+ const ranks={"Обычный":0,"Необычный":1,"Редкий":2,"Эпический":3,"Легендарный":4,"Мифический":5};
+ let wonRank=ranks[winner.rarity]||0;
+ tiers.forEach(function(t){
+  pity[t.key]=(Number(pity[t.key])||0)+1;
+  if(wonRank>=t.rank)pity[t.key]=0;
+ });
+ pity.mythic=(Number(pity.mythic)||0)+1;
+ if(pity.legendary>=100&&wonRank<4){
+  winner=makeRarityWinner("Легендарный");
+  pity.legendary=0;pity.epic=0;pity.rare=0;pity.unusual=0;
+  wonRank=4;
+ }else if(pity.epic>=75&&wonRank<3){
+  winner=makeRarityWinner("Эпический");
+  pity.epic=0;pity.rare=0;pity.unusual=0;
+  wonRank=3;
+ }else if(pity.rare>=50&&wonRank<2){
+  winner=makeRarityWinner("Редкий");
+  pity.rare=0;pity.unusual=0;
+  wonRank=2;
+ }else if(pity.unusual>=25&&wonRank<1){
+  winner=makeRarityWinner("Необычный");
+  pity.unusual=0;
+  wonRank=1;
+ }
+ if(wonRank>=4){
+  pity.legendary=0;
+  pity.epic=0;
+  pity.rare=0;
+  pity.unusual=0;
+ }
+ if(wonRank>=5)pity.mythic=0;
+ if(!mythicClaimed&&pity.mythic>=1000){
+  winner=generateUniqueMythic();
+  mythicClaimed=true;
+  pity.mythic=0;
+ }
+ return winner;
+}
+function finishSpin(n,b,sequence){
+ if(sequence!==spinSequence||finishedSequence===sequence)return;
+ finishedSequence=sequence;
+ inventory.unshift(n);
+ let reward=Math.max(10,Math.floor((prices[n.rarity]||prices["Обычный"]).price*.02));
+ if(isActive("doubleCoins"))reward*=2;
+ coins+=reward;
+ let action="Получен • награда "+money(reward);
+ if(n.guaranteed1500)action="ГАРАНТИЯ 1500 • "+n.rarity;
+ else if(n.uniqueMythic)action="УНИКАЛЬНЫЙ МИФИЧЕСКИЙ ПРЕДМЕТ";
+ else if(n.guaranteed)action="ГАРАНТИЯ РЕДКОСТИ • "+n.rarity;
+ addHistory(n,action);
+ spinning=false;
+ if(b){b.disabled=false;b.textContent="ПРОКРУТИТЬ НОМЕР";}
+ let fastButton=document.getElementById("fastButton");
+ if(fastButton)fastButton.disabled=false;
+ show(n);
+ update();
+ try{persist();}catch(e){console.log("Save error: "+e);}
+}
+function spin(){
+ if(spinning)return;
+ const b=document.getElementById("spin");
+ const fastButton=document.getElementById("fastButton");
+ if(!b)return;
+ spinning=true;
+ const sequence=++spinSequence;
+ finishedSequence=-1;
+ spins++;
+ totalSpins++;
+ addDailyProgress("spins",1);
+ special1500Progress++;
+ let winner;
+ if(special1500Progress>=1500){
+  winner=generate1500Special();
+  special1500Progress=0;
+ }else{
+  winner=applyPity(generate());
+ }
+ update();
+ try{persist();}catch(e){console.log(e);}
+ b.disabled=true;
+ b.textContent="ПРОКРУТКА...";
+ if(fastButton)fastButton.disabled=true;
+ hideResult();
+ if(settingsData.fastSkip===true){
+  finishSpin(winner,b,sequence);
+  return;
+ }
+ const card=document.querySelector(".card");
+ if(!card){finishSpin(winner,b,sequence);return;}
+ const old=document.getElementById("rouletteBox");
+ if(old)old.remove();
+ const box=document.createElement("div");
+ box.id="rouletteBox";
+ box.innerHTML=rouletteHTML();
+ card.appendChild(box);
+ const track=document.getElementById("rouletteTrack");
+ const status=document.getElementById("spinStatus");
+ const roulette=document.getElementById("roulette");
+ if(!track||!status||!roulette){
+  box.remove();
+  finishSpin(winner,b,sequence);
+  return;
+ }
+ const winnerIndex=27;
+ const totalTiles=39;
+ let items=[];
+ for(let i=0;i<totalTiles;i++){
+  if(i===winnerIndex)items.push(winner);
+  else items.push(generate());
+ }
+ track.innerHTML=items.map(function(item,index){
+  const p=prices[item.rarity]||prices["Обычный"];
+  if(index===winnerIndex){
+   return '<div class="rouletteTile" id="hiddenWinnerTile"><div class="tileCountry">???</div><div class="tileNumber">••• ••• ••••</div><div class="tileRarity">СКРЫТО</div></div>';
+  }
+  return '<div class="rouletteTile"><div class="tileCountry">'+esc(item.country||"НОМЕР")+'</div><div class="tileNumber">'+esc(item.number)+'</div><div class="tileRarity" style="color:'+p.color+'">'+esc(item.rarity)+'</div></div>';
+ }).join("");
+ const winnerTile=document.getElementById("hiddenWinnerTile");
+ if(!winnerTile){
+  box.remove();
+  finishSpin(winner,b,sequence);
+  return;
+ }
+ let completed=false;
+ let fallbackTimer=null;
+ function complete(){
+  if(completed)return;
+  completed=true;
+  if(fallbackTimer)clearTimeout(fallbackTimer);
+  if(sequence!==spinSequence)return;
+  status.textContent="НОМЕР НАЙДЕН";
+  setTimeout(function(){
+   if(sequence!==spinSequence)return;
+   if(box.parentNode)box.remove();
+   finishSpin(winner,b,sequence);
+  },350);
+ }
+ function startAnimation(){
+  if(completed||sequence!==spinSequence)return;
+  const targetLeft=winnerTile.offsetLeft;
+  const targetCenter=targetLeft+winnerTile.offsetWidth/2;
+  const markerCenter=roulette.clientWidth/2;
+  const finalPosition=markerCenter-targetCenter;
+  track.style.transition="none";
+  track.style.transform="translate3d(0,0,0)";
+  void track.offsetWidth;
+  const duration=isActive("fast")?2600:6200;
+  track.style.transition="transform "+duration+"ms cubic-bezier(.08,.72,.12,1)";
+  track.style.transform="translate3d("+finalPosition+"px,0,0)";
+  status.textContent="ПОИСК НОМЕРА...";
+  track.addEventListener("transitionend",function(e){
+   if(e.propertyName!=="transform")return;
+   complete();
+  },{once:true});
+  fallbackTimer=setTimeout(function(){complete();},duration+500);
+ }
+ try{
+  track.style.transition="none";
+  track.style.transform="translate3d(0,0,0)";
+  requestAnimationFrame(function(){
+   requestAnimationFrame(startAnimation);
+  });
+ }catch(e){
+  console.log("Roulette error: "+e);
+  if(box.parentNode)box.remove();
+  finishSpin(winner,b,sequence);
+ }
+}
+
+/* АПГРЕЙД НОМЕРОВ */
+function upgradeCatalog(){
+ const all=marketCatalog.map((n,i)=>({...n,id:n.id||("market_catalog_"+i)}));
+ const exclusive={number:"888 888 8888",country:"Эксклюзив NUMBER ONE",rarity:"Абсолютный 888",category:"Особые",id:"ultimate888_catalog"};
+ if(!all.some(x=>x.number===exclusive.number))all.push(exclusive);
+ offers.forEach(n=>{if(n&&n.number&&!all.some(x=>x.number===n.number))all.push({...n,id:n.id||("offer_"+all.length)});});
+ inventory.forEach((n,i)=>{if(n&&n.number&&!all.some(x=>x.number===n.number))all.push({...n,id:"owned_catalog_"+i,category:n.category||"Мои номера"});});
+ return all;
+}
+function upgradeRating(n){return evaluateNumber(n&&n.number||"").score;}
+function upgradeChance(owned,target){
+ if(!owned||!target)return 5;
+ const ownScore=upgradeRating(owned),targetScore=upgradeRating(target);
+ const rarityOrder={"Обычный":0,"Необычный":1,"Редкий":2,"Эпический":3,"Легендарный":4,"Мифический":5,"Анонимный 888":6,"Платиновый 777":6,"Японский 000":6,"Королевский 999":7,"Дубай 888":8,"Абсолютный 888":9};
+ const ownRank=rarityOrder[owned.rarity]??0;
+ const targetRank=rarityOrder[target.rarity]??0;
+ const scoreGap=targetScore-ownScore;
+ const rarityGap=targetRank-ownRank;
+ // Чем сильнее желаемый номер относительно своего, тем ниже шанс.
+ return Math.max(3,Math.min(97,Math.round(72-scoreGap*0.42-rarityGap*8)));
+}
+function upgradeGetOwned(){return upgradeOwnedIndex!==null?inventory[upgradeOwnedIndex]:null;}
+function upgradeGetTarget(){return upgradeCatalog().find(n=>String(n.id)===String(upgradeTargetId))||null;}
+function upgradeGame(){
+ if(!inventory.length){openModal("АПГРЕЙД НОМЕРОВ",'<div class="empty">Сначала получи хотя бы один номер в генераторе.</div>');return;}
+ if(upgradeOwnedIndex===null||!inventory[upgradeOwnedIndex])upgradeOwnedIndex=0;
+ let catalog=upgradeCatalog();
+ if(!upgradeTargetId||!catalog.some(n=>String(n.id)===String(upgradeTargetId)))upgradeTargetId=catalog[0]&&catalog[0].id;
+ renderUpgrade();
+}
+function renderUpgrade(){
+ const owned=upgradeGetOwned(),target=upgradeGetTarget();
+ if(!owned){openModal("АПГРЕЙД НОМЕРОВ",'<div class="empty">Выбери номер из коллекции.</div>');return;}
+ const chance=upgradeChance(owned,target);
+ const circumference=2*Math.PI*94;
+ const greenLength=circumference*chance/100;
+ let out='<div class="small" style="text-align:center">ТВОЙ НОМЕР ПРОТИВ ЖЕЛАЕМОГО</div>';
+ out+='<div class="upgradeWheel" id="upgradeWheel"><svg viewBox="0 0 240 240"><circle cx="120" cy="120" r="94" fill="none" stroke="#343434" stroke-width="10"/><circle cx="120" cy="120" r="94" fill="none" stroke="#36C978" stroke-width="10" stroke-linecap="round" stroke-dasharray="'+greenLength+' '+circumference+'" transform="rotate(-90 120 120)"/><circle cx="120" cy="120" r="73" fill="#101010" stroke="#292929" stroke-width="1"/><text x="120" y="116" fill="#FFF" text-anchor="middle" font-size="31" font-weight="900">'+chance+'%</text><text x="120" y="137" fill="#AAA" text-anchor="middle" font-size="10">ШАНС УСПЕХА</text></svg><div class="upgradePointer"></div></div>';
+ out+='<button class="primary upgradeStart" style="margin:0 0 8px" data-action="upgradeRoll" '+(!target?'disabled':'')+'>АПГРЕЙД</button>';
+ out+='<div class="upgradeWheelResult" id="upgradeResult">'+(target?'Шанс рассчитан по выбранным номерам':'Сначала выбери желаемый номер')+'</div>';
+ out+='<div class="upgradePick"><strong>МОИ НОМЕРА</strong><div class="picked">'+esc(owned.number)+'</div><div class="small">'+esc(owned.country||'')+' · '+esc(owned.rarity||'Обычный')+'</div><button class="secondary" style="width:100%;margin-top:9px" data-action="upgradeChooseOwned">ВЫБРАТЬ СВОЙ НОМЕР</button></div>';
+ out+='<div class="upgradePick"><strong>ЖЕЛАЕМЫЙ СКИН</strong><div class="picked">'+(target?esc(target.number):'Не выбран')+'</div><div class="small">'+(target?esc(target.country||'')+' · '+esc(target.rarity||'Обычный'):'')+'</div><button class="secondary" style="width:100%;margin-top:9px" data-action="upgradeChooseTarget">ВЫБРАТЬ ЖЕЛАЕМЫЙ СКИН</button></div>';
+ out+='<div class="small" style="text-align:center;margin-top:8px">Использованный номер удаляется при любом исходе. При удаче желаемый номер добавится в коллекцию.</div>';
+ openModal("АПГРЕЙД НОМЕРОВ",out);
+}
+function upgradeChooseOwned(){
+ if(!inventory.length){openModal("МОИ НОМЕРА",'<div class="empty">Коллекция пуста.</div>');return;}
+ let out='<div class="small">ВЫБЕРИ НОМЕР, КОТОРЫЙ БУДЕШЬ УЛУЧШАТЬ</div><div class="upgradeChoices">';
+ inventory.forEach((n,i)=>{out+='<button class="upgradeChoice '+(i===upgradeOwnedIndex?'selected':'')+'" data-action="upgradeSetOwned" data-index="'+i+'"><div class="small">'+esc(n.country||"")+'</div><div class="ucNum">'+esc(n.number)+'</div><div class="small">'+esc(n.rarity||"Обычный")+'</div></button>';});
+ out+='</div>';openModal("МОИ НОМЕРА",out);
+}
+function upgradeChooseTarget(){
+ upgradeCatalogCategory="Все";upgradeCatalogSearch="";renderUpgradeCatalog();
+}
+function renderUpgradeCatalog(){
+ const catalog=upgradeCatalog();
+ const categories=["Все",...Array.from(new Set(catalog.map(n=>n.category||"Без категории")))];
+ let filtered=catalog.filter(n=>(upgradeCatalogCategory==="Все"||(n.category||"Без категории")===upgradeCatalogCategory)&&(!upgradeCatalogSearch||String(n.number).toLowerCase().includes(upgradeCatalogSearch.toLowerCase())||String(n.country||"").toLowerCase().includes(upgradeCatalogSearch.toLowerCase())||String(n.rarity||"").toLowerCase().includes(upgradeCatalogSearch.toLowerCase())));
+ let out='<div class="small">ПОЛНЫЙ КАТАЛОГ - НЕ ЗАВИСИТ ОТ ОБНОВЛЕНИЯ МАГАЗИНА</div><input id="upgradeCatalogSearch" placeholder="Поиск по номеру, стране или редкости" value="'+esc(upgradeCatalogSearch)+'"><div class="marketCategories">';
+ categories.forEach(c=>{out+='<button class="marketCategory '+(upgradeCatalogCategory===c?'selected':'')+'" data-action="upgradeCategory" data-category="'+esc(c)+'">'+esc(c)+'</button>';});
+ out+='</div><div class="marketCount">НАЙДЕНО: '+filtered.length+'</div><div class="upgradeChoices">';
+ filtered.forEach(n=>{out+='<button class="upgradeChoice '+(String(n.id)===String(upgradeTargetId)?'selected':'')+'" data-action="upgradeSetTarget" data-id="'+esc(n.id)+'"><div class="small">'+esc(n.country||"")+' · '+esc(n.rarity||"Обычный")+'</div><div class="ucNum">'+esc(n.number)+'</div><div class="small">'+esc(n.category||"Без категории")+'</div></button>';});
+ out+='</div>';openModal("ЖЕЛАЕМЫЙ СКИН",out);
+}
+
+function upgradeRoll(){
+ if(upgradeWheelBusy)return;
+ const owned=upgradeGetOwned(),target=upgradeGetTarget();
+ if(!owned||!target){renderUpgrade();return;}
+ if(owned.number===target.number){document.getElementById("upgradeResult").textContent="Выбери другой желаемый номер";return;}
+ const chance=upgradeChance(owned,target);
+ // Зелёная дуга начинается сверху и идёт по часовой стрелке.
+ // Угол остановки напрямую определяет результат: зелёный = успех.
+ const stopAngle=Math.random()*360;
+ const success=stopAngle<(chance/100)*360;
+ const wheel=document.getElementById("upgradeWheel"),result=document.getElementById("upgradeResult"),btn=document.querySelector('[data-action="upgradeRoll"]');
+ if(!wheel)return;
+ upgradeWheelBusy=true;
+ const finalRotation=1440+stopAngle;
+ const pointer=wheel.querySelector('.upgradePointer');
+ if(pointer)pointer.style.setProperty('--upgrade-end',finalRotation+'deg');
+ if(btn)btn.disabled=true;
+ wheel.classList.add("spinning");
+ if(result)result.textContent="СТРЕЛКА КРУТИТСЯ...";
+ const ownedSnapshot={...owned};
+ const targetSnapshot={...target};
+ setTimeout(function(){
+  wheel.classList.remove("spinning");
+  // Использованный номер сгорает при любом исходе.
+  const idx=inventory.indexOf(owned);
+  if(idx!==-1)inventory.splice(idx,1);
+  if(success){
+   const reward={...targetSnapshot,id:"upgrade_"+Date.now()+"_"+Math.random().toString(36).slice(2),level:1,xp:0};
+   inventory.push(reward);
+   addHistory(reward,"Успешный апгрейд: получен номер "+reward.number);
+   if(result)result.textContent="УДАЧА! ПОЛУЧЕН НОМЕР: "+reward.number+". ИСХОДНЫЙ НОМЕР СГОРЕЛ.";
+  }else{
+   addHistory(ownedSnapshot,"Апгрейд не удался: номер сгорел. Шанс был "+chance+"%");
+   if(result)result.textContent="НЕУДАЧА. НОМЕР "+ownedSnapshot.number+" СГОРЕЛ И УДАЛЁН.";
+  }
+  upgradeOwnedIndex=inventory.length?Math.min(idx<0?0:idx,inventory.length-1):null;
+  persist();update();
+  if(btn)btn.disabled=true;
+  const content=document.getElementById("modalContent");
+  if(content){
+   let note=document.createElement("div");
+   note.className="infoBox";
+   note.textContent=success?"Удача! Зелёная зона поймана. Старый номер удалён, новый добавлен в коллекцию.":"Неудача! Старый номер удалён из коллекции. Попробуй с другим номером.";
+   content.appendChild(note);
+   const picks=content.querySelectorAll('.upgradePick .picked');
+   if(picks.length){picks[0].textContent=inventory[upgradeOwnedIndex]?.number||"Коллекция пуста";}
+  }
+  upgradeWheelBusy=false;
+ },3200);
+}
+
+/* КОЛЛЕКЦИЯ */
+function collection(){
+ let sorted=inventory.slice().sort((a,b)=>(prices[b.rarity]||prices["Обычный"]).price-(prices[a.rarity]||prices["Обычный"]).price);
+ let out='<div class="section">ТВОИ НОМЕРА • '+inventory.length+'</div>';
+ if(!inventory.length){
+  out+='<div class="empty">Коллекция пока пуста.<br>Получи первый номер в генераторе.</div>';
+  openModal("КОЛЛЕКЦИЯ",out);return;
+ }
+ out+='<div class="grid">';
+ sorted.slice(0,200).forEach(function(n){
+  let index=inventory.indexOf(n);
+  let p=prices[n.rarity]||prices["Обычный"];
+  let rating=evaluateNumber(n.number);
+  out+='<div class="item '+(isSpecial(n.rarity)?'special':'')+'"><div class="small">'+flag(n.country,false)+' '+esc(n.country)+'</div><div class="num">'+esc(n.number)+'</div><div class="small" style="color:'+p.color+'">'+esc(n.rarity)+'</div><div class="numberLevel">УРОВЕНЬ '+(Number(n.level)||1)+'/10</div><div class="small gold">Оценка: '+rating.score+'/100 · '+rating.label+'</div><div class="small">Стоимость: '+money(tradeItemValue(n))+' · Продажа: '+money(sellPrice(n.rarity,n.level))+'</div><div class="levelActions"><button class="secondary" data-action="upgradeNumber" data-index="'+index+'">ПОВЫСИТЬ УРОВЕНЬ</button><button class="secondary" data-action="mergeNumber" data-index="'+index+'">ОБЪЕДИНИТЬ</button></div><button class="secondary" data-action="favorite" data-index="'+index+'">'+(favorites.includes(String(n.id))?'★ В ИЗБРАННОМ':'☆ В ИЗБРАННОЕ')+'</button><button class="secondary danger" data-action="sell" data-index="'+index+'">ПРОДАТЬ</button></div>';
+ });
+ out+='</div>';
+ openModal("КОЛЛЕКЦИЯ",out);
+}
+function upgradeNumber(i){
+ const n=inventory[i];if(!n)return;
+ n.level=Math.max(1,Number(n.level)||1);
+ if(n.level>=10){openModal("МАКСИМАЛЬНЫЙ УРОВЕНЬ",'<div class="empty">Этот номер уже достиг 10 уровня.</div>');return;}
+ const base=(prices[n.rarity]||prices["Обычный"]).price;
+ const cost=Math.floor(base*(n.level+1)*.75);
+ if(coins<cost){openModal("НЕ ХВАТАЕТ МОНЕТ",'<div class="empty">Для повышения уровня нужно '+money(cost)+'. Не хватает '+money(cost-coins)+'.</div>');return;}
+ coins-=cost;n.level++;n.xp=(Number(n.xp)||0)+25;
+ addHistory(n,"Уровень номера повышен до "+n.level+" за "+money(cost));persist();update();collection();
+}
+function mergeNumber(i){
+ const n=inventory[i];if(!n)return;
+ const order=["Обычный","Необычный","Редкий","Эпический","Легендарный","Мифический"];
+ const rank=order.indexOf(n.rarity);
+ if(rank<0||rank>=order.length-1){openModal("НЕЛЬЗЯ ОБЪЕДИНИТЬ",'<div class="empty">Этот номер нельзя объединить с другим.</div>');return;}
+ const otherIndex=inventory.findIndex((x,j)=>j!==i&&x.rarity===n.rarity&&!isSpecial(x.rarity));
+ if(otherIndex<0){openModal("НУЖЕН ВТОРОЙ НОМЕР",'<div class="empty">Для объединения нужны два номера редкости «'+esc(n.rarity)+'». Второй номер должен быть в коллекции.</div>');return;}
+ const second=inventory[otherIndex];
+ const firstIndex=Math.min(i,otherIndex),secondIndex=Math.max(i,otherIndex);
+ const upgraded={...n,rarity:order[rank+1],level:Math.min(10,Math.max(1,Number(n.level)||1)+1),xp:(Number(n.xp)||0)+100,id:"merged_"+Date.now()+"_"+Math.random().toString(36).slice(2)};
+ inventory.splice(secondIndex,1);inventory.splice(firstIndex,1,upgraded);
+ totalMerges++;addDailyProgress("merges",1);
+ addHistory(upgraded,"Объединение двух номеров: "+n.rarity+" → "+upgraded.rarity);
+ persist();update();collection();
+}
+function sell(i){
+ let n=inventory[i];if(!n)return;
+ let value=sellPrice(n.rarity,n.level);
+ coins+=value;earned+=value;inventory.splice(i,1);addDailyProgress("sells",1);
+ addHistory(n,"Продан за "+money(value));
+ persist();update();collection();
+}
+
+/* МАГАЗИН */
+function market(){
+ marketCategory="Все";
+ marketSearch="";
+ marketSort="cheap";
+ if(!offers.length){
+  offers=marketCatalog.filter(n=>!inventory.some(owned=>owned.number===n.number)).map(n=>({...n}));
+  if(!marketLastRefresh)marketLastRefresh=Date.now();
+  persist();
+ }
+ if(Date.now()-marketLastRefresh>=MARKET_REFRESH_INTERVAL)refreshOffers();
+ renderMarket();
+}
+function createMarketOffer(){
+ const categories=["Повторы","Зеркальные","Последовательности","Симметричные"];
+ const availableCountries=countries.filter(c=>["Обычный","Необычный","Редкий","Эпический","Легендарный"].includes(c[2]));
+ let category=categories[Math.floor(Math.random()*categories.length)];
+ let rarityRoll=Math.random();
+ let rarity=rarityRoll<.45?"Редкий":rarityRoll<.78?"Эпический":rarityRoll<.94?"Легендарный":"Необычный";
+ let country=availableCountries[Math.floor(Math.random()*availableCountries.length)];
+ let numberDigits;
+ if(category==="Повторы"){
+  let a=String(Math.floor(Math.random()*10));
+  let b=String(Math.floor(Math.random()*10));
+  let c=String(Math.floor(Math.random()*10));
+  let d=String(Math.floor(Math.random()*10));
+  numberDigits=a+a+b+b+c+c+d+d;
+ }else if(category==="Зеркальные"){
+  let half=digits(4);
+  numberDigits=half+half.split("").reverse().join("");
+ }else if(category==="Последовательности"){
+  let start=Math.floor(Math.random()*3);
+  let direction=Math.random()<.5?1:-1;
+  numberDigits="";
+  for(let i=0;i<8;i++)numberDigits+=String((start+i*direction+10)%10);
+ }else{
+  let pair=digits(2);
+  numberDigits=pair+pair+pair+pair;
+ }
+ let number=numberDigits.slice(0,3)+" "+numberDigits.slice(3,7)+" "+numberDigits.slice(7,8)+digits(3);
+ return {
+  id:"market_"+Date.now()+"_"+Math.random().toString(36).slice(2,9),
+  number:number,
+  country:country[0],
+  rarity:rarity,
+  category:category
+ };
+}
+function refreshOffers(){
+ const ownedNumbers=new Set(inventory.map(n=>n.number));
+ const existing=new Set();
+ const fresh=[];
+ let attempts=0;
+ while(fresh.length<30&&attempts<600){
+  attempts++;
+  const n=createMarketOffer();
+  if(existing.has(n.number)||ownedNumbers.has(n.number))continue;
+  existing.add(n.number);
+  fresh.push(n);
+ }
+ // Каталог заменяется целиком: после обновления старые предложения исчезают.
+ offers=fresh;
+ marketLastRefresh=Date.now();
+ persist();
+}
+function refreshMarket(){
+ refreshOffers();
+ selectedMarketIndex=null;
+ renderMarket();
+}
+function getMarketItems(){
+ let list=offers.map((n,i)=>({...n,_index:i}));
+ if(marketCategory!=="Все")list=list.filter(n=>n.category===marketCategory);
+ let q=marketSearch.trim().toLowerCase();
+ if(q)list=list.filter(n=>[n.number,n.country,n.rarity,n.category].join(" ").toLowerCase().includes(q));
+ list.sort(function(a,b){
+  if(marketSort==="cheap")return buyPrice(a.rarity)-buyPrice(b.rarity);
+  if(marketSort==="expensive")return buyPrice(b.rarity)-buyPrice(a.rarity);
+  if(marketSort==="best")return evaluateNumber(b.number).score-evaluateNumber(a.number).score;
+  if(marketSort==="worst")return evaluateNumber(a.number).score-evaluateNumber(b.number).score;
+  return 0;
+ });
+ return list;
+}
+function renderMarket(){
+ let categories=["Все","Повторы","Зеркальные","Последовательности","Симметричные","Особые"];
+ let out='<div class="section">КАТЕГОРИИ НОМЕРОВ</div><div class="marketCategories">';
+ categories.forEach(function(c){
+  out+='<button class="marketCategory '+(marketCategory===c?'selected':'')+'" data-action="marketCategory" data-category="'+esc(c)+'">'+esc(c)+'</button>';
+ });
+ out+='</div><div class="section">ПОИСК И СОРТИРОВКА</div><div class="marketTools">';
+ out+='<input id="marketSearch" type="search" placeholder="Например: 888 6691 7719" value="'+esc(marketSearch)+'">';
+ out+='<select id="marketSort"><option value="cheap" '+(marketSort==="cheap"?'selected':'')+'>Сначала дешёвые</option><option value="expensive" '+(marketSort==="expensive"?'selected':'')+'>Сначала дорогие</option><option value="best" '+(marketSort==="best"?'selected':'')+'>От лучшего к худшему</option><option value="worst" '+(marketSort==="worst"?'selected':'')+'>От худшего к лучшему</option></select></div>';
+ out+='<button class="secondary" style="width:100%;margin-top:11px" data-action="refreshMarket">↻ ОБНОВИТЬ КАТАЛОГ</button>';
+ let refreshLeft=Math.max(0,MARKET_REFRESH_INTERVAL-(Date.now()-marketLastRefresh));
+ out+='<div class="small" id="marketRefreshInfo" style="margin-top:8px;text-align:center">АВТООБНОВЛЕНИЕ ЧЕРЕЗ '+Math.ceil(refreshLeft/60000)+' МИН. · КАЖДЫЕ 15 МИНУТ</div>';
+ let list=getMarketItems();
+ out+='<div class="marketCount">НАЙДЕНО НОМЕРОВ: '+list.length+' / '+offers.length+'</div>';
+ if(!list.length){
+  out+='<div class="empty">Ничего не найдено.<br>Попробуй изменить запрос или выбрать другую категорию.</div>';
+ }else{
+  out+='<div class="grid">';
+  list.forEach(function(n){
+   let p=prices[n.rarity]||prices["Обычный"];
+   let rating=evaluateNumber(n.number);
+   out+='<div class="item shopItem" data-action="marketDetails" data-index="'+n._index+'"><div class="small">'+flag(n.country,false)+' '+esc(n.country)+'</div><div class="num">'+esc(n.number)+'</div><div class="small" style="color:'+p.color+'">'+esc(n.rarity)+'</div><div class="small">Оценка: '+rating.score+'/100</div><div class="small gold">Цена: '+money(buyPrice(n.rarity))+'</div><button class="secondary" data-action="marketDetails" data-index="'+n._index+'">ПОДРОБНЕЕ</button></div>';
+  });
+  out+='</div>';
+ }
+ openModal("МАГАЗИН",out);
+ let search=document.getElementById("marketSearch");
+ if(search){
+  search.addEventListener("input",function(){
+   marketSearch=search.value;
+   let pos=search.selectionStart;
+   renderMarket();
+   let next=document.getElementById("marketSearch");
+   if(next){next.focus();next.setSelectionRange(pos,pos);}
+  });
+ }
+ let sort=document.getElementById("marketSort");
+ if(sort)sort.addEventListener("change",function(){marketSort=sort.value;renderMarket();});
+}
+function setMarketCategory(category){marketCategory=category||"Все";renderMarket();}
+function marketDetails(i){
+ let n=offers[i];if(!n)return;
+ selectedMarketIndex=i;
+ let p=prices[n.rarity]||prices["Обычный"];
+ let rating=evaluateNumber(n.number);
+ let cost=buyPrice(n.rarity);
+ let out='<div class="marketDetail"><div class="small">'+flag(n.country,true)+' '+esc(n.country)+'</div><div class="marketDetailNumber">'+esc(n.number)+'</div><div class="rarity" style="color:'+p.color+'">'+esc(n.rarity.toUpperCase())+'</div><div class="ratingBox"><div class="small">ОЦЕНКА НОМЕРА</div><div class="ratingScore">'+rating.score+'/100 · '+rating.label+'</div><div class="small">'+esc(rating.detail)+'</div></div><div class="marketDetailPrice">'+money(cost)+'</div><div class="small">Стоимость покупки</div><button class="shopBuy" style="width:100%;margin-top:17px" data-action="buy" data-index="'+i+'">КУПИТЬ НОМЕР</button></div><button class="secondary marketBack" data-action="marketBack">НАЗАД В МАГАЗИН</button>';
+ openModal("КАРТОЧКА НОМЕРА",out);
+}
+function buy(i){
+ let n=offers[i];if(!n)return;
+ let cost=buyPrice(n.rarity);
+ if(coins<cost){
+  openModal("НЕДОСТАТОЧНО СРЕДСТВ",'<div class="empty">Не хватает '+money(cost-coins)+'.</div>');
+  return;
+ }
+ coins-=cost;
+ let bought={number:n.number,country:n.country,rarity:n.rarity,id:Date.now()+Math.random()};
+ inventory.unshift(bought);
+ addHistory(bought,"Куплен за "+money(cost));
+ offers.splice(i,1);
+ persist();update();renderMarket();
+}
+
+
+/* ТРЕЙДЫ С БОТАМИ */
+const tradeBots=[
+ {name:"Алекс",style:"Охотник за повторами"},{name:"Марк",style:"Любит редкие номера"},
+ {name:"Виктор",style:"Коллекционер стран"},{name:"Нокс",style:"Ищет симметрию"},
+ {name:"Эдди",style:"Любит последовательности"},{name:"Кай",style:"Собирает легендарные"},
+ {name:"Рэй",style:"Охотник за мификами"},{name:"Оливер",style:"Универсальный трейдер"}
+];
+function tradeItemValue(n){
+ const base=(prices[n.rarity]||prices["Обычный"]).price;
+ return Math.max(100,Math.floor(base*(1+evaluateNumber(n.number).score/100)*(1+Math.max(0,(Number(n.level)||1)-1)*.15)));
+}
+function tradeBundleValue(items,cash){
+ return items.reduce((sum,n)=>sum+tradeItemValue(n),0)+Math.max(0,Number(cash)||0);
+}
+function botNumber(){
+ const patterns=["888 6691 7719","777 1234 7777","999 8888 9999","111 2233 4444","555 6677 8888","222 3344 5566","333 7777 3333","444 5555 6666","121 3443 1212","123 4432 1234","987 6678 7899","456 7887 6543","123 4567 8901","987 6543 2109","000 0000 0000","565 6565 6565"];
+ const rarities=["Редкий","Эпический","Легендарный","Мифический","Необычный"];
+ const rarity=rarities[Math.floor(Math.random()*rarities.length)];
+ const pool=countries.filter(c=>c[2]===rarity);
+ const country=pool.length?pool[Math.floor(Math.random()*pool.length)][0]:countries[0][0];
+ return {number:patterns[Math.floor(Math.random()*patterns.length)],country,rarity,id:"bot_"+Date.now()+"_"+Math.random().toString(36).slice(2),botOwned:true};
+}
+function createBotOffer(botIndex){
+ const items=[botNumber()];
+ if(Math.random()<.25)items.push(botNumber());
+ return {id:"trade_"+Date.now()+"_"+Math.random().toString(36).slice(2),botIndex,bot:tradeBots[botIndex].name,items,
+  cash:Math.random()<.55?Math.floor((Math.random()*18000+1000)/100)*100:0,status:"open",created:Date.now()};
+}
+function ensureTradeOffers(){
+ tradeOffers=tradeOffers.filter(o=>o&&o.status==="open");
+ const present=new Set(tradeOffers.map(o=>o.botIndex));
+ tradeBots.forEach((bot,i)=>{if(!present.has(i))tradeOffers.push(createBotOffer(i));});
+ tradeOffers=tradeOffers.slice(0,8);
+ persist();
+}
+function tradePage(){
+ ensureTradeOffers();
+ let out='<div class="tradeNotice">Одиночный режим: сделки проходят с игровыми ботами, без подключения к другим игрокам. Номера и рубли переносятся только после подтверждения.</div>';
+ out+='<div class="row"><b>АКТИВНЫЕ ПРЕДЛОЖЕНИЯ</b><span class="devTag">'+tradeOffers.length+' / 8</span></div>';
+ tradeOffers.forEach(o=>{
+  const bot=tradeBots[o.botIndex]||tradeBots[0],value=tradeBundleValue(o.items,o.cash);
+  const target=12000+o.botIndex*2500,diff=value-target;
+  const verdict=Math.abs(diff)<target*.08?"РАВНОЦЕННО":diff>0?"В ТВОЮ ПОЛЬЗУ":"НЕВЫГОДНО";
+  const cls=verdict==="РАВНОЦЕННО"?"tradeEven":verdict==="В ТВОЮ ПОЛЬЗУ"?"tradeGood":"tradeBad";
+  out+='<div class="tradeOffer"><div class="row"><b>'+esc(bot.name)+'</b><span class="devTag">'+esc(bot.style)+'</span></div>';
+  out+='<div class="small" style="margin-top:8px">БОТ ОТДАЁТ:</div>';
+  o.items.forEach(n=>out+='<div class="small">'+esc(n.number)+' · '+esc(n.rarity)+'</div>');
+  out+='<div class="small">Доплата: '+money(o.cash)+'</div><div class="tradeValue '+cls+'">'+verdict+' · оценка '+money(value)+'</div>';
+  out+='<button class="primary" style="width:100%" data-action="tradeDetails" data-id="'+esc(o.id)+'">ОТКРЫТЬ СДЕЛКУ</button></div>';
+ });
+ out+='<button class="secondary" style="width:100%;margin-top:8px" data-action="tradeRefresh">ОБНОВИТЬ ПРЕДЛОЖЕНИЯ</button>';
+ out+='<button class="secondary" style="width:100%;margin-top:8px" data-action="tradeHistory">ИСТОРИЯ ТРЕЙДОВ ('+tradeHistory.length+')</button>';
+ openModal("ТРЕЙДЫ",out);
+}
+function tradeDetails(id){
+ const o=tradeOffers.find(x=>x.id===id);if(!o)return tradePage();
+ const bot=tradeBots[o.botIndex]||tradeBots[0];
+ let out='<div class="tradeNotice">Выбери один или несколько номеров из своей коллекции и сумму рублей. Игра сравнит стоимость обеих сторон.</div>';
+ out+='<div class="item"><b>ТЫ ПОЛУЧАЕШЬ ОТ '+esc(bot.name.toUpperCase())+'</b>';
+ o.items.forEach(n=>out+='<div class="small" style="margin-top:6px">'+esc(n.number)+' · '+esc(n.country)+' · '+esc(n.rarity)+' · '+money(tradeItemValue(n))+'</div>');
+ out+='<div class="small" style="margin-top:6px">Доплата бота: '+money(o.cash)+'</div></div><div class="section">ТВОЯ ЧАСТЬ СДЕЛКИ</div>';
+ if(!inventory.length)out+='<div class="empty">Коллекция пуста. Сначала получи номер.</div>';
+ inventory.slice(0,150).forEach((n,i)=>{
+  out+='<label class="tradeCheck"><input type="checkbox" class="tradeItemCheck" value="'+i+'"><span>'+esc(n.number)+' · '+esc(n.rarity)+' · '+money(tradeItemValue(n))+'</span></label>';
+ });
+ out+='<input id="tradeCash" type="number" min="0" step="100" placeholder="Сколько рублей добавить (0 по умолчанию)">';
+ out+='<div id="tradeEstimate" class="tradeNotice">Отметь номера, чтобы рассчитать сделку.</div>';
+ out+='<button class="primary" style="width:100%" data-action="tradeAccept" data-id="'+esc(id)+'">ПОДТВЕРДИТЬ ОБМЕН</button><button class="secondary" style="width:100%;margin-top:8px" data-action="tradeBack">НАЗАД</button>';
+ openModal("СДЕЛКА С "+bot.name.toUpperCase(),out);
+ const checks=[...document.querySelectorAll(".tradeItemCheck")],cashInput=document.getElementById("tradeCash");
+ function estimate(){
+  const selected=checks.filter(c=>c.checked).map(c=>inventory[Number(c.value)]).filter(Boolean);
+  const cash=Math.max(0,Math.floor(Number(cashInput.value)||0));
+  const give=tradeBundleValue(selected,cash),get=tradeBundleValue(o.items,o.cash),diff=get-give;
+  const verdict=Math.abs(diff)<Math.max(100,get*.08)?"РАВНО":diff>0?"ПЛЮС":"МИНУС";
+  const cls=verdict==="РАВНО"?"tradeEven":verdict==="ПЛЮС"?"tradeGood":"tradeBad";
+  document.getElementById("tradeEstimate").innerHTML='Ты отдаёшь: <b>'+money(give)+'</b><br>Ты получаешь: <b>'+money(get)+'</b><br>Разница: <b>'+money(Math.abs(diff))+'</b><br><span class="'+cls+'">'+verdict+'</span>';
+ }
+ checks.forEach(c=>c.addEventListener("change",estimate));cashInput.addEventListener("input",estimate);estimate();
+}
+function acceptTrade(id){
+ const o=tradeOffers.find(x=>x.id===id);if(!o)return tradePage();
+ const selected=[...document.querySelectorAll(".tradeItemCheck")].filter(c=>c.checked).map(c=>Number(c.value)).sort((a,b)=>b-a);
+ const cash=Math.max(0,Math.floor(Number(document.getElementById("tradeCash").value)||0));
+ if(cash>coins){openModal("НЕ ХВАТАЕТ РУБЛЕЙ",'<div class="empty">На балансе '+money(coins)+', выбрано '+money(cash)+'.</div>');return;}
+ if(!selected.length&&cash===0){openModal("ПУСТАЯ СДЕЛКА",'<div class="empty">Выбери хотя бы один номер или укажи сумму.</div>');return;}
+ const giveItems=selected.map(i=>inventory[i]).filter(Boolean);
+ if(giveItems.length!==selected.length){tradePage();return;}
+ const giveValue=tradeBundleValue(giveItems,cash),getValue=tradeBundleValue(o.items,o.cash);
+ selected.forEach(i=>inventory.splice(i,1));
+ coins=coins-cash+o.cash;
+ const received=o.items.map(n=>({...n,id:"received_"+Date.now()+"_"+Math.random().toString(36).slice(2)}));
+ inventory.unshift(...received);
+ const diff=getValue-giveValue,verdict=Math.abs(diff)<Math.max(100,getValue*.08)?"РАВНО":diff>0?"ПЛЮС":"МИНУС";
+ tradeHistory.unshift({bot:o.bot,received:received.map(n=>n.number),given:giveItems.map(n=>n.number),cashGiven:cash,cashReceived:o.cash,difference:diff,verdict,date:new Date().toLocaleString("ru-RU")});
+ totalTrades++;addDailyProgress("trades",1);
+ tradeHistory=tradeHistory.slice(0,200);addHistory(null,"Трейд с "+o.bot+" · "+verdict);
+ tradeOffers=tradeOffers.filter(x=>x.id!==id);persist();update();
+ openModal("ТРЕЙД ЗАВЕРШЁН",'<div class="aboutHero"><div class="aboutNumber">'+verdict+'</div><div class="small">Разница оценки: '+(diff>=0?"+":"−")+money(Math.abs(diff))+'</div></div><div class="small" style="margin-top:12px">Получено номеров: '+received.length+' · Отдано: '+giveItems.length+'<br>Баланс: '+money(coins)+'</div><button class="primary" style="width:100%" data-action="trades">К ТРЕЙДАМ</button>');
+}
+function tradeRefresh(){tradeOffers=[];ensureTradeOffers();tradePage();}
+function tradeHistoryPage(){
+ let out='<div class="section">ЗАВЕРШЁННЫЕ СДЕЛКИ · '+tradeHistory.length+'</div>';
+ if(!tradeHistory.length)out+='<div class="empty">Здесь пока нет сделок.</div>';
+ tradeHistory.slice(0,100).forEach(t=>{
+  const cls=t.verdict==="ПЛЮС"?"tradeGood":t.verdict==="МИНУС"?"tradeBad":"tradeEven";
+  out+='<div class="item" style="margin-bottom:8px"><div class="row"><b>'+esc(t.bot)+'</b><b class="'+cls+'">'+esc(t.verdict)+'</b></div><div class="small" style="margin-top:7px">Получено: '+esc((t.received||[]).join(", ")||"—")+'</div><div class="small">Отдано: '+esc((t.given||[]).join(", ")||"—")+'</div><div class="small">Рубли: −'+money(t.cashGiven||0)+' / +'+money(t.cashReceived||0)+'</div><div class="small">Разница: '+(Number(t.difference)>=0?"+":"−")+money(Math.abs(Number(t.difference)||0))+'</div><div class="small">'+esc(t.date||"")+'</div></div>';
+ });
+ out+='<button class="secondary" style="width:100%" data-action="trades">НАЗАД</button>';openModal("ИСТОРИЯ ТРЕЙДОВ",out);
+}
+
+/* ЭКСКЛЮЗИВНЫЙ НОМЕР */
+function aboutPage(){
+ let out='<div class="aboutHero"><div class="devTag">NUMBER ONE EXCLUSIVE</div><div class="aboutNumber">888 888 8888</div><div style="font-size:12px;font-weight:900;color:#FFF">САМЫЙ РЕДКИЙ НОМЕР</div><div class="aboutPrice">1 ₽</div><div class="small" style="margin-top:9px">Эксклюзивный коллекционный номер. Доступен для покупки только один раз.</div>';
+ if(ultimate888Purchased)out+='<button class="secondary" style="width:100%;margin-top:15px" disabled>УЖЕ ПРИОБРЕТЁН</button>';
+ else out+='<button class="primary" style="margin-top:15px" data-action="buyUltimate888">КУПИТЬ ЗА 1 ₽</button>';
+ out+='</div><div class="section">ОБ ИГРЕ</div><div class="item"><div style="font-weight:900">NUMBER ONE</div><div class="small" style="margin-top:8px">Коллекционируй редкие номера, открывай гарантии, собирай коллекцию и развивай свой игровой баланс.</div><div class="small" style="margin-top:12px">Версия: 2.6</div></div>';
+ openModal("О НАС",out);
+}
+function buyUltimate888(){
+ if(ultimate888Purchased||inventory.some(n=>n&&n.number==="888 888 8888")){
+  ultimate888Purchased=true;persist();aboutPage();return;
+ }
+ if(coins<1){openModal("НЕДОСТАТОЧНО СРЕДСТВ",'<div class="empty">Для покупки нужно 1 ₽.</div>');return;}
+ coins-=1;
+ let n={number:"888 888 8888",country:"Эксклюзив NUMBER ONE",rarity:"Абсолютный 888",id:"ultimate888",unique:true};
+ inventory.unshift(n);
+ ultimate888Purchased=true;
+ addHistory(n,"ЭКСКЛЮЗИВНЫЙ НОМЕР КУПЛЕН ЗА 1 ₽");
+ persist();update();aboutPage();
+}
+
+/* ЗЕЛЬЯ */
+function potionPage(){
+ let out='<div class="section">ТВОИ ЗЕЛЬЯ</div>';
+ let owned=Object.keys(potionData).reduce((a,k)=>a+(Number(potions[k])||0),0);
+ out+='<div class="infoBox"><div class="row"><span class="small">Всего зелий</span><b>'+owned+'</b></div></div><div style="margin-top:9px">';
+ Object.keys(potionData).forEach(function(type){
+  let p=potionData[type],count=Number(potions[type])||0;
+  out+='<div class="potionRow"><div class="potionIcon">'+p.icon+'</div><div><div class="potionName">'+esc(p.name)+' · '+count+' шт.</div><div class="small">'+(isActive(type)?'Активно: '+remainingText(type):esc(p.description))+'</div></div>';
+  if(count>0&&!isActive(type))out+='<button class="primary" data-action="activatePotion" data-type="'+type+'">ИСПОЛЬЗОВАТЬ</button>';
+  else if(isActive(type))out+='<button class="secondary" disabled>АКТИВНО</button>';
+  else out+='<button class="secondary" disabled>НЕТ</button>';
+  out+='</div>';
+ });
+ out+='</div><div class="section">МАГАЗИН ЗЕЛИЙ</div><div class="small" style="margin-bottom:9px">Выбери зелье и купи одним нажатием.</div>';
+ Object.keys(potionData).forEach(function(type){
+  let p=potionData[type];
+  out+='<div class="potionRow"><div class="potionIcon">'+p.icon+'</div><div><div class="potionName">'+esc(p.name)+'</div><div class="potionCost">'+money(potionPrice(type))+'</div></div><button class="primary" data-action="buyPotion" data-type="'+type+'">КУПИТЬ</button></div>';
+ });
+ openModal("ЗЕЛЬЯ",out);
+}
+function buyPotion(type){
+ let p=potionData[type];if(!p)return;
+ let cost=potionPrice(type);
+ if(coins<cost){openModal("НЕДОСТАТОЧНО СРЕДСТВ",'<div class="empty">Не хватает '+money(cost-coins)+'.</div>');return;}
+ coins-=cost;potions[type]=(Number(potions[type])||0)+1;
+ addHistory(null,"Куплено зелье: "+p.name);
+ persist();update();potionPage();
+}
+function activatePotion(type){
+ if(!potionData[type]||!potions[type]||isActive(type))return;
+ potions[type]--;
+ active[type]=Date.now()+30*60*1000;
+ addHistory(null,"Активировано зелье: "+potionData[type].name);
+ persist();update();potionPage();
+}
+
+/* СТАТИСТИКА И ИСТОРИЯ */
+function statistics(){
+ let specialCount=inventory.filter(n=>isSpecial(n.rarity)).length;
+ let rareCount=inventory.filter(n=>["Редкий","Эпический","Легендарный","Мифический"].includes(n.rarity)).length;
+ let best=inventory.slice().sort((a,b)=>tradeItemValue(b)-tradeItemValue(a))[0];
+ updateRecords();
+ let out='<div class="item"><div class="small">ТЕКУЩАЯ СТАТИСТИКА</div>';
+ const rows=[["Прокрутки в наличии",spins],["Всего прокруток",totalSpins],["Номеров в коллекции",inventory.length],["Редких и выше",rareCount],["Особых номеров",specialCount],["Заработано на продажах",money(earned)],["Завершено трейдов",totalTrades],["Объединений номеров",totalMerges],["Перерождений",rebirths],["Прогресс гарантии 1500",special1500Progress+" / 1500"]];
+ rows.forEach(r=>out+='<div class="recordRow"><span>'+r[0]+'</span><b>'+r[1]+'</b></div>');
+ out+='</div><div class="section">ЛИЧНЫЕ РЕКОРДЫ</div><div class="item">';
+ const recordsRows=[["Максимальная коллекция",Number(records.bestCollection)||0],["Максимальный баланс",money(records.bestBalance)],["Лучшая оценка номера",(Number(records.bestNumberScore)||0)+" / 100"],["Самая высокая редкость",esc(records.bestRarity||"Обычный")],["Максимальная стоимость номера",money(records.bestTradeValue)]];
+ recordsRows.forEach(r=>out+='<div class="recordRow"><span>'+r[0]+'</span><b>'+r[1]+'</b></div>');
+ if(best)out+='<div class="small" style="margin-top:10px">Самый ценный номер сейчас: '+esc(best.number)+' · '+money(tradeItemValue(best))+'</div>';
+ out+='</div>';openModal("СТАТИСТИКА И РЕКОРДЫ",out);persist();
+}
+function historyPage(){
+ let out='<div class="section">ПОСЛЕДНИЕ ДЕЙСТВИЯ</div>';
+ if(!history.length)out+='<div class="empty">История пока пуста.</div>';
+ else history.slice(0,100).forEach(function(h){
+  let p=prices[h.rarity]||prices["Обычный"];
+  out+='<div class="item" style="margin-bottom:8px"><div class="row"><div style="font-weight:850">'+esc(h.action)+'</div><div class="small">'+esc(h.date)+'</div></div>';
+  if(h.number)out+='<div class="num">'+esc(h.number)+'</div><div class="small gold">Оценка: '+evaluateNumber(h.number).score+'/100</div>';
+  if(h.country||h.rarity)out+='<div class="small">'+flag(h.country,false)+' '+esc(h.country)+' · <span style="color:'+p.color+'">'+esc(h.rarity)+'</span></div>';
+  out+='</div>';
+ });
+ openModal("ИСТОРИЯ",out);
+}
+
+/* ПЕРЕРОЖДЕНИЕ */
+function rebirthRequirement(){
+ return {coins:Math.floor(150000*Math.pow(1.65,rebirths)),spins:1500+rebirths*500};
+}
+function rebirth(){
+ if(rebirths>=10){openModal("МАКСИМУМ",'<div class="empty">Ты уже достиг максимальных 10 перерождений.</div>');return;}
+ let req=rebirthRequirement();
+ if(coins<req.coins||spins<req.spins){
+  let out='<div class="item"><div class="section">ТРЕБОВАНИЯ</div><div class="row"><span class="small">Баланс</span><b>'+money(coins)+' / '+money(req.coins)+'</b></div><div class="progress"><div class="progressFill" style="width:'+Math.min(100,coins/req.coins*100)+'%"></div></div><div class="row"><span class="small">Прокрутки для перерождения</span><b>'+spins+' / '+req.spins+'</b></div><div class="progress"><div class="progressFill" style="width:'+Math.min(100,spins/req.spins*100)+'%"></div></div><div class="section">ОСОБАЯ НАГРАДА</div><div class="row"><span class="small">Квест 1500 прокруток</span><b>'+special1500Progress+' / 1500</b></div><div class="progress"><div class="progressFill" style="width:'+(special1500Progress/1500*100)+'%"></div></div><div class="small">Квест награждает особым номером каждые 1500 прокруток. Его прогресс не сбрасывается при перерождении.</div><div class="small" style="margin-top:8px">Нужно выполнить оба условия.</div></div>';
+  openModal("ЕЩЁ РАНО",out);return;
+ }
+ let out='<div class="item"><div class="section">ПОДТВЕРЖДЕНИЕ ПЕРЕРОЖДЕНИЯ</div><div class="big gold">+'+((rebirths+1)*25)+'%</div><div class="small">Бонус к продаже после перерождения.</div><div class="small" style="margin-top:12px">Баланс, прокрутки, коллекция и история будут сброшены. Зелья сохранятся. Общий прогресс гарантий и квеста 1500 останется.</div><button class="primary" data-action="confirmRebirth">ПОДТВЕРДИТЬ</button><button class="secondary" data-action="close">ОТМЕНА</button></div>';
+ openModal("ПЕРЕРОЖДЕНИЕ",out);
+}
+function confirmRebirth(){
+ let req=rebirthRequirement();
+ if(coins<req.coins||spins<req.spins){rebirth();return;}
+ rebirths++;coins=0;spins=0;earned=0;inventory=[];history=[];
+ offers=offers.filter(n=>n&&n.number);
+ persist();update();closeModal();
+ document.getElementById("number").textContent="+00 000 000 0000";
+ document.getElementById("country").textContent="НОВЫЙ ЭТАП";
+ document.getElementById("rarity").textContent="ПЕРЕРОЖДЕНИЕ "+rebirths;
+ document.getElementById("rarity").style.color="#FFF";
+ document.getElementById("price").textContent="Бонус к продаже: +"+(rebirths*25)+"%";
+ document.getElementById("numberRating").innerHTML='ОЦЕНКА НОМЕРА<div class="ratingScore">Ожидание номера</div>';
+ openModal("ПЕРЕРОЖДЕНИЕ ЗАВЕРШЕНО",'<div class="empty"><div class="big gold">+'+(rebirths*25)+'%</div><br>Твой постоянный бонус увеличен.<br>Прогресс квеста 1500 сохранён: '+special1500Progress+'/1500.<br>Начинай новый этап!</div>');
+}
+
+/* ДОПОЛНИТЕЛЬНЫЕ РАЗДЕЛЫ */
+function countriesPage(){
+ let out='<div class="section">СТРАНЫ • '+countries.length+'</div><div class="grid">';
+ countries.forEach(function(c){
+  let p=prices[c[2]]||prices["Обычный"];
+  out+='<div class="item"><div style="display:flex;align-items:center;gap:8px;font-weight:850">'+flag(c[0],false)+' '+esc(c[0])+'</div><div class="num">'+esc(c[1])+'</div><div class="small" style="color:'+p.color+'">'+esc(c[2])+'</div></div>';
+ });
+ out+='</div>';openModal("СТРАНЫ",out);
+}
+function rarityPage(){
+ let out='<div class="section">КАТЕГОРИИ НОМЕРОВ</div>';
+ Object.keys(prices).forEach(function(r){
+  let p=prices[r];
+  out+='<div class="item" style="margin-bottom:9px"><div style="color:'+p.color+';font-weight:900">'+esc(r)+'</div><div class="small">Вероятность: '+p.chance+'</div><div class="small">Базовая стоимость: '+money(p.price)+'</div><div class="small">Покупка: '+money(buyPrice(r))+'</div><div class="small">Продажа сейчас: '+money(sellPrice(r))+'</div></div>';
+ });
+ openModal("РЕДКОСТИ",out);
+}
+
+/* МЕНЮ «ЕЩЁ» И СПИСОК ОБНОВЛЕНИЯ */
+function whatsNewPage(){
+ let out='<div class="aboutHero"><div class="devTag">NUMBER ONE · UPDATE 2.6</div><div class="aboutNumber" style="font-size:27px">ОБНОВЛЕНИЕ 2.6</div><div class="small">Большое обновление коллекции и торговли</div></div>';
+ const items=["Трейды с 8 ботами: Алекс, Марк, Виктор, Нокс, Эдди, Кай, Рэй и Оливер.","Обмен несколькими номерами и рублями с проверкой баланса и оценкой выгоды.","История сделок с результатом ПЛЮС / МИНУС / РАВНО.","Ежедневные задания с отдельными наградами и сохранением прогресса.","Книга коллекции с подсчётом редкостей и особых номеров.","Уровни номеров до 10, повышение уровня за монеты и рост стоимости.","Объединение двух номеров одной редкости в один номер следующей редкости.","Расширенная статистика и личные рекорды.","Исправлено сохранение истории и предложений трейдов.","Русский текст принудительно отображается в UTF-8.","Защита панели разработчика: пароль, 3 попытки и блокировка на 60 секунд."];
+ out+='<div class="section">ЧТО ДОБАВЛЕНО</div>';
+ items.forEach((x,i)=>out+='<div class="item" style="margin-bottom:7px"><div class="row"><b>'+(i+1)+'.</b><span class="small" style="flex:1">'+esc(x)+'</span></div></div>');
+ openModal("ЧТО ДОБАВИЛОСЬ",out);
+}
+
+function morePage(){
+ let out='<div class="section">МЕНЮ NUMBER ONE</div>';
+ out+='<button class="secondary" style="width:100%;margin-bottom:8px" data-action="history">ОТЧЁТЫ И ИСТОРИЯ</button>';
+ out+='<button class="primary" style="width:100%;margin-bottom:8px" data-action="trades">⇄ ТРЕЙДЫ С ИГРОКАМИ-БОТАМИ</button>';
+ out+='<button class="primary" style="width:100%;margin:0 0 8px" data-action="whatsNew">ЧТО ДОБАВИЛОСЬ · ОБНОВЛЕНИЕ 2.6</button>';
+ out+='<button class="secondary" style="width:100%;margin-bottom:8px" data-action="daily">ЕЖЕДНЕВНАЯ НАГРАДА</button>';
+ out+='<button class="secondary" style="width:100%;margin-bottom:8px" data-action="dailyTasks">ЕЖЕДНЕВНЫЕ ЗАДАНИЯ</button>';
+ out+='<button class="secondary" style="width:100%;margin-bottom:8px" data-action="collectionBook">КНИГА КОЛЛЕКЦИИ</button>';
+ out+='<button class="secondary" style="width:100%;margin-bottom:8px" data-action="achievements">ДОСТИЖЕНИЯ</button>';
+ out+='<button class="secondary" style="width:100%;margin-bottom:8px" data-action="album">АЛЬБОМ СТРАН</button>';
+ out+='<button class="secondary" style="width:100%;margin-bottom:8px" data-action="favorites">ИЗБРАННОЕ</button>';
+ out+='<button class="secondary" style="width:100%;margin-bottom:8px" data-action="countries">СПИСОК СТРАН</button>';
+ out+='<button class="secondary" style="width:100%;margin-bottom:8px" data-action="rarities">РЕДКОСТИ И ЦЕНЫ</button>';
+ out+='<button class="secondary" style="width:100%;margin-bottom:8px" data-action="statistics">СТАТИСТИКА</button>';
+ out+='<button class="secondary" style="width:100%;margin-bottom:8px" data-action="about">ОБ ИГРЕ</button>';
+ out+='<div class="section">ИНСТРУМЕНТЫ</div>';
+ out+='<button class="secondary" style="width:100%;margin-bottom:8px" data-action="devLogin">РЕЖИМ РАЗРАБОТЧИКА</button>';
+ out+='<button class="secondary" style="width:100%;margin-bottom:8px" data-action="settings">НАСТРОЙКИ</button>';
+ openModal("ЕЩЁ",out);
+}
+
+/* НАСТРОЙКИ */
+function settings(){
+ let spacing=Number(settingsData.spacing)||0;
+ let out='<div class="section">НАСТРОЙКИ ИГРЫ</div>';
+ out+='<div class="item"><div style="font-weight:900">NUMBER ONE</div><div class="small" style="margin-top:10px">Прогресс сохраняется автоматически.</div></div>';
+ out+='<div class="section">УПРАВЛЕНИЕ ПРОКРУТКОЙ</div><div class="small" style="margin-top:8px">Ускорение включается рядом с кнопкой прокрутки на главном экране.</div>';
+ out+='<div class="section">ВНЕШНИЙ ВИД</div>';
+ out+='<div class="item"><div style="font-weight:900">Расстояние между кнопками</div><div class="small">Сейчас: <span id="spacingValue">'+spacing+'</span> px</div><input type="range" min="0" max="18" value="'+spacing+'" id="spacingRange"><div class="row"><button class="secondary" data-action="spacingDown">МЕНЬШЕ</button><button class="secondary" data-action="spacingUp">БОЛЬШЕ</button></div></div>';
+ out+='<div class="section">РАЗДЕЛЫ</div>';
+ out+='<button class="secondary" style="width:100%;margin-bottom:8px" data-action="countries">СПИСОК СТРАН</button>';
+ out+='<button class="secondary" style="width:100%;margin-bottom:8px" data-action="rarities">РЕДКОСТИ И ЦЕНЫ</button>';
+ out+='<button class="secondary" style="width:100%;margin-bottom:8px" data-action="statistics">СТАТИСТИКА</button>';
+ out+='<button class="secondary" style="width:100%;margin-bottom:8px" data-action="history">ИСТОРИЯ</button>';
+ out+='<button class="secondary" style="width:100%;margin-bottom:8px" data-action="about">О НАС</button>';
+ out+='<div class="section">ОПАСНАЯ ЗОНА</div>';
+ out+='<div class="item"><div style="font-weight:900">Стереть весь прогресс</div><div class="small" style="margin-top:7px">Удалятся баланс, номера, история, прокрутки, зелья и перерождения.</div><button class="secondary danger" data-action="resetAsk">СТЕРЕТЬ ВСЁ</button></div>';
+ openModal("НАСТРОЙКИ",out);
+ let range=document.getElementById("spacingRange");
+ range.addEventListener("input",function(){
+  settingsData.spacing=Number(range.value);
+  document.getElementById("spacingValue").textContent=range.value;
+  document.getElementById("bottomNav").style.setProperty("--nav-gap",range.value+"px");
+  persist();
+ });
+}
+function toggleSkip(){settingsData.fastSkip=!settingsData.fastSkip;persist();settings();}
+function toggleFast(){
+ if(spinning)return;
+ settingsData.fastSkip=!settingsData.fastSkip;
+ persist();updateFastButton();
+}
+function changeSpacing(delta){
+ settingsData.spacing=Math.max(0,Math.min(18,(Number(settingsData.spacing)||0)+delta));
+ persist();settings();
+}
+function resetAsk(){
+ let out='<div class="item"><div class="section">ТЫ УВЕРЕН?</div><div class="small">Это полностью удалит сохранение NUMBER ONE. Все номера, деньги, история, прокрутки, зелья и перерождения исчезнут.</div><button class="secondary danger" data-action="resetConfirm">ДА, УДАЛИТЬ ВСЁ</button><button class="secondary" data-action="settings">ОТМЕНА</button></div>';
+ openModal("ПОЛНЫЙ СБРОС",out);
+}
+function resetConfirm(){
+ coins=0;spins=0;totalSpins=0;earned=0;rebirths=0;
+ inventory=[];history=[];potions={};active={};offers=[];tradeHistory=[];tradeOffers=[];
+ pity={unusual:0,rare:0,epic:0,legendary:0,mythic:0};
+ special1500Progress=0;mythicClaimed=false;
+ ultimate888Purchased=false;
+ settingsData={spacing:5,fastSkip:false};
+ dailyClaimDate="";favorites=[];claimedAchievements=[];dailyTaskDate="";dailyTaskProgress={spins:0,sells:0,trades:0,merges:0};claimedDailyTasks=[];totalTrades=0;totalMerges=0;records={bestCollection:0,bestBalance:0,bestNumberScore:0,bestTradeValue:0,bestRarity:"Обычный"};
+ persist();update();closeModal();
+ document.getElementById("number").textContent="+00 000 000 0000";
+ document.getElementById("country").textContent="МИРОВОЙ РЫНОК";
+ document.getElementById("rarity").textContent="ОЖИДАНИЕ";
+ document.getElementById("rarity").style.color="#FFF";
+ document.getElementById("price").textContent="Бесплатная прокрутка";
+ document.getElementById("numberRating").innerHTML='ОЦЕНКА НОМЕРА<div class="ratingScore">Ожидание номера</div>';
+ openModal("ГОТОВО",'<div class="empty">Весь прогресс удалён.<br>Игра началась заново.</div>');
+}
+
+/* РЕЖИМ РАЗРАБОТЧИКА */
+function devLogin(){
+ devUnlocked=false;
+ if(Date.now()<devLockUntil){openModal("ДОСТУП ЗАБЛОКИРОВАН",'<div class="empty">Повтори попытку через '+Math.ceil((devLockUntil-Date.now())/1000)+' сек.</div>');return;}
+ let out='<div class="item"><div class="section">ЗАЩИЩЁННЫЙ ДОСТУП</div><div class="small">Введи пароль разработчика для доступа к инструментам.</div><input id="devPassword" type="password" placeholder="Пароль разработчика"><button class="primary" data-action="devEnter">ПРОВЕРИТЬ ПАРОЛЬ</button><div class="small" id="devError" style="margin-top:10px"></div></div>';
+ openModal("DEVELOPER LOGIN",out);
+}
+function sha256(ascii){
+ function rightRotate(value,amount){return (value>>>amount)|(value<<(32-amount));}
+ let math=Math,words=[],bitLength=ascii.length*8,hash=[],k=[],primeCounter=0;
+ let isPrime=n=>{for(let j=2;j*j<=n;j++)if(n%j===0)return false;return n>1;};
+ for(let candidate=2;primeCounter<64;candidate++)if(isPrime(candidate)){
+  if(primeCounter<8)hash[primeCounter]=(math.sqrt(candidate)*4294967296)|0;
+  k[primeCounter]=(math.cbrt(candidate)*4294967296)|0;primeCounter++;
+ }
+ ascii+='\x80';while((ascii.length%64)!==56)ascii+='\x00';
+ for(let i=0;i<ascii.length;i++)words[i>>2]=(words[i>>2]||0)|(ascii.charCodeAt(i)<<(24-(i%4)*8));
+ words.push((bitLength/4294967296)|0,bitLength|0);
+ for(let offset=0;offset<words.length;offset+=16){
+  let w=words.slice(offset,offset+16),old=hash.slice();
+  for(let i=0;i<64;i++){
+   let a=hash[0],b=hash[1],c=hash[2],d=hash[3],e=hash[4],f=hash[5],g=hash[6],h=hash[7];
+   let s1=rightRotate(e,6)^rightRotate(e,11)^rightRotate(e,25);
+   let ch=(e&f)^(~e&g);
+   let t1=(h+s1+ch+k[i]+(w[i]=i<16?w[i]:(w[i-16]+(rightRotate(w[i-15],7)^rightRotate(w[i-15],18)^(w[i-15]>>>3))+w[i-7]+(rightRotate(w[i-2],17)^rightRotate(w[i-2],19)^(w[i-2]>>>10)))|0))|0;
+   let s0=rightRotate(a,2)^rightRotate(a,13)^rightRotate(a,22);
+   let maj=(a&b)^(a&c)^(b&c),t2=(s0+maj)|0;
+   hash=[(t1+t2)|0,a,b,c,(d+t1)|0,e,f,g];
+  }
+  for(let i=0;i<8;i++)hash[i]=(hash[i]+old[i])|0;
+ }
+ return hash.map(x=>(x>>>0).toString(16).padStart(8,"0")).join("");
+}
+function devEnter(){
+ let input=document.getElementById("devPassword");
+ let value=input?String(input.value||"").trim():"";
+ let hash=sha256("N1|v25|"+value);
+ if(Date.now()<devLockUntil){devLogin();return;}
+ if(hash!=="95dac40a9188a0ff9fd774affad858c7affee7e463659f0c23041a82ea820414"){
+  devAttempts++;
+  if(devAttempts>=3){devAttempts=0;devLockUntil=Date.now()+60000;openModal("ДОСТУП ЗАБЛОКИРОВАН",'<div class="empty">Три неверные попытки. Вход заблокирован на 60 секунд.</div>');return;}
+  let error=document.getElementById("devError");if(error)error.textContent="Неверный пароль. Осталось попыток: "+(3-devAttempts);return;
+ }
+ devAttempts=0;devUnlocked=true;devPanel();
+}
+function devPanel(){
+ if(!devUnlocked){devLogin();return;}
+ let out='<div class="section">ПАНЕЛЬ РАЗРАБОТЧИКА <span class="devTag">UNLOCKED</span></div>';
+ out+='<div class="infoBox"><div class="row"><span class="small">Баланс</span><b>'+money(coins)+'</b></div><div class="row"><span class="small">Прокрутки</span><b>'+spins+'</b></div><div class="row"><span class="small">Номера</span><b>'+inventory.length+'</b></div><div class="row"><span class="small">Всего прокруток</span><b>'+totalSpins+'</b></div><div class="row"><span class="small">Квест 1500</span><b>'+special1500Progress+'/1500</b></div></div>';
+ out+='<div class="section">УПРАВЛЕНИЕ БАЛАНСОМ</div><input id="devCoins" type="number" placeholder="Количество монет"><div class="grid"><button class="primary" data-action="devAddCoins">ДОБАВИТЬ</button><button class="secondary" data-action="devSetCoins">УСТАНОВИТЬ</button></div>';
+ out+='<div class="section">УПРАВЛЕНИЕ ПРОКРУТКАМИ</div><input id="devSpins" type="number" placeholder="Количество прокруток"><div class="grid"><button class="primary" data-action="devAddSpins">ДОБАВИТЬ</button><button class="secondary" data-action="devSetSpins">УСТАНОВИТЬ</button></div>';
+ out+='<div class="section">ВЫДАТЬ ЛЮБОЙ НОМЕР</div><input id="devNumber" type="text" placeholder="Вымышленный коллекционный номер"><input id="devCountry" type="text" placeholder="Название страны или предмета"><select id="devRarity">';
+ Object.keys(prices).forEach(r=>{out+='<option value="'+esc(r)+'">'+esc(r)+'</option>';});
+ out+='</select><button class="primary" data-action="devGiveNumber">ВЫДАТЬ НОМЕР</button>';
+ out+='<div class="section">ПЕРЕРОЖДЕНИЯ</div><input id="devRebirths" type="number" min="0" max="10" placeholder="От 0 до 10"><button class="primary" data-action="devSetRebirths">УСТАНОВИТЬ ПЕРЕРОЖДЕНИЯ</button>';
+ out+='<div class="section">ЗЕЛЬЯ</div><button class="primary" data-action="devAllPotions">ВЫДАТЬ ВСЕ ЗЕЛЬЯ ПО 99 ШТУК</button><button class="secondary" data-action="devActivateAll">АКТИВИРОВАТЬ ВСЕ ЭФФЕКТЫ</button>';
+ out+='<div class="section">БЫСТРЫЕ КОМАНДЫ</div><button class="primary" data-action="devMillion">ДОБАВИТЬ 1 000 000 МОНЕТ</button><button class="secondary" data-action="devMax">МАКСИМАЛЬНЫЕ РЕСУРСЫ</button>';
+ out+='<div class="section">ОЧИСТКА ДАННЫХ</div><button class="secondary danger" data-action="devClearHistory">ОЧИСТИТЬ ИСТОРИЮ</button><button class="secondary danger" data-action="devClearInventory">ОЧИСТИТЬ КОЛЛЕКЦИЮ</button><button class="secondary danger" data-action="devClearActive">ОТКЛЮЧИТЬ ВСЕ ЗЕЛЬЯ</button><button class="secondary" data-action="devLock">ЗАБЛОКИРОВАТЬ РЕЖИМ РАЗРАБОТЧИКА</button>';
+ openModal("DEVELOPER PANEL",out);
+}
+function devNumberValue(){
+ let number=document.getElementById("devNumber").value.trim();
+ let country=document.getElementById("devCountry").value.trim()||"Разработчик";
+ let rarity=document.getElementById("devRarity").value;
+ if(!number){openModal("ОШИБКА",'<div class="empty">Сначала введи номер.</div>');return null;}
+ return {number:number,country:country,rarity:rarity,id:Date.now()+Math.random()};
+}
+function devActionCheck(){if(!devUnlocked){devLogin();return false;}return true;}
+function devAddCoins(){
+ if(!devActionCheck())return;
+ let n=Math.floor(Number(document.getElementById("devCoins").value));
+ if(!Number.isFinite(n)||n<0)return;
+ coins+=n;addHistory(null,"Разработчик добавил "+money(n));persist();update();devPanel();
+}
+function devSetCoins(){
+ if(!devActionCheck())return;
+ let n=Math.floor(Number(document.getElementById("devCoins").value));
+ if(!Number.isFinite(n)||n<0)return;
+ coins=n;addHistory(null,"Разработчик установил баланс: "+money(n));persist();update();devPanel();
+}
+function devAddSpins(){
+ if(!devActionCheck())return;
+ let n=Math.floor(Number(document.getElementById("devSpins").value));
+ if(!Number.isFinite(n)||n<0)return;
+ spins+=n;totalSpins+=n;special1500Progress+=n;
+ while(special1500Progress>=1500){
+  special1500Progress-=1500;
+  let prize=generate1500Special();
+  inventory.unshift(prize);
+  addHistory(prize,"ГАРАНТИЯ 1500 • "+prize.rarity);
+ }
+ persist();update();devPanel();
+}
+function devSetSpins(){
+ if(!devActionCheck())return;
+ let n=Math.floor(Number(document.getElementById("devSpins").value));
+ if(!Number.isFinite(n)||n<0)return;
+ let delta=n-spins;
+ spins=n;totalSpins=Math.max(0,totalSpins+delta);
+ persist();update();devPanel();
+}
+function devGiveNumber(){
+ if(!devActionCheck())return;
+ let n=devNumberValue();if(!n)return;
+ inventory.unshift(n);addHistory(n,"Выдан разработчиком");persist();update();devPanel();
+}
+function devSetRebirths(){
+ if(!devActionCheck())return;
+ let n=Math.floor(Number(document.getElementById("devRebirths").value));
+ if(!Number.isFinite(n))return;
+ rebirths=Math.max(0,Math.min(10,n));persist();update();devPanel();
+}
+function devAllPotions(){
+ if(!devActionCheck())return;
+ Object.keys(potionData).forEach(k=>{potions[k]=(Number(potions[k])||0)+99;});
+ addHistory(null,"Разработчик выдал все зелья");persist();devPanel();
+}
+function devActivateAll(){
+ if(!devActionCheck())return;
+ Object.keys(potionData).forEach(k=>{active[k]=Date.now()+30*60*1000;});
+ addHistory(null,"Разработчик активировал все зелья");persist();devPanel();
+}
+function devMillion(){
+ if(!devActionCheck())return;
+ coins+=1000000;addHistory(null,"Разработчик добавил 1 000 000 монет");persist();update();devPanel();
+}
+function devMax(){
+ if(!devActionCheck())return;
+ coins=999999999;spins=999999999;totalSpins=Math.max(totalSpins,999999999);earned=999999999;rebirths=10;
+ Object.keys(potionData).forEach(k=>{potions[k]=999;});
+ addHistory(null,"Разработчик выдал максимальные ресурсы");persist();update();devPanel();
+}
+function devClearHistory(){if(!devActionCheck())return;history=[];persist();devPanel();}
+function devClearInventory(){
+ if(!devActionCheck())return;
+ inventory=[];ultimate888Purchased=false;
+ persist();update();devPanel();
+}
+function devClearActive(){if(!devActionCheck())return;active={};persist();devPanel();}
+function devLock(){devUnlocked=false;morePage();}
+
+function setActive(action){
+ document.querySelectorAll(".navBtn").forEach(b=>b.classList.toggle("active",b.dataset.action===action));
+}
+let logoTapCount=0,logoTapTimer=null;
+document.getElementById("bottomNav").addEventListener("dblclick",function(){});
+document.querySelector(".logo").addEventListener("click",function(){
+ logoTapCount++;
+ if(logoTapTimer)clearTimeout(logoTapTimer);
+ logoTapTimer=setTimeout(function(){logoTapCount=0;},1800);
+ if(logoTapCount>=5){logoTapCount=0;clearTimeout(logoTapTimer);devLogin();}
+});
+document.addEventListener("click",function(e){
+ let b=e.target.closest("[data-action]");
+ if(!b)return;
+ let action=b.dataset.action;
+ let index=Number(b.dataset.index);
+ let type=b.dataset.type;
+ if(action==="spin")spin();
+ if(action==="upgradeGame")upgradeGame();
+ if(action==="upgradeChooseOwned")upgradeChooseOwned();
+ if(action==="upgradeChooseTarget")upgradeChooseTarget();
+ if(action==="upgradeSetOwned"){upgradeOwnedIndex=index;renderUpgrade();}
+ if(action==="upgradeSetTarget"){upgradeTargetId=b.dataset.id;renderUpgrade();}
+ if(action==="upgradeCategory"){upgradeCatalogCategory=b.dataset.category;renderUpgradeCatalog();}
+ if(action==="upgradeRoll")upgradeRoll();
+ if(action==="toggleFast")toggleFast();
+ if(action==="home"){closeModal();setActive("home");}
+ if(action==="market"){market();setActive("market");}
+ if(action==="refreshMarket")refreshMarket();
+ if(action==="marketCategory")setMarketCategory(b.dataset.category);
+ if(action==="marketDetails")marketDetails(index);
+ if(action==="marketBack")renderMarket();
+ if(action==="collection"){collection();setActive("collection");}
+ if(action==="potions"){potionPage();setActive("potions");}
+ if(action==="history")historyPage();
+ if(action==="trades")tradePage();
+ if(action==="tradeDetails")tradeDetails(b.dataset.id);
+ if(action==="tradeAccept")acceptTrade(b.dataset.id);
+ if(action==="tradeRefresh")tradeRefresh();
+ if(action==="tradeHistory")tradeHistoryPage();
+ if(action==="tradeBack")tradePage();
+ if(action==="daily")dailyPage();
+ if(action==="dailyTasks")dailyTasksPage();
+ if(action==="claimDailyTask")claimDailyTask(b.dataset.id);
+ if(action==="collectionBook")collectionBookPage();
+ if(action==="upgradeNumber")upgradeNumber(index);
+ if(action==="mergeNumber")mergeNumber(index);
+ if(action==="claimDaily")claimDaily();
+ if(action==="achievements")achievementsPage();
+ if(action==="claimAchievement")claimAchievement(b.dataset.id);
+ if(action==="album")countryAlbum();
+ if(action==="favorites")favoritesPage();
+ if(action==="favorite")toggleFavorite(index);
+ if(action==="more"){morePage();setActive("more");}
+ if(action==="whatsNew")whatsNewPage();
+ if(action==="settings")settings();
+ if(action==="about")aboutPage();
+ if(action==="buyUltimate888")buyUltimate888();
+ if(action==="close")closeModal();
+ if(action==="sell")sell(index);
+ if(action==="buy")buy(index);
+ if(action==="buyPotion")buyPotion(type);
+ if(action==="activatePotion")activatePotion(type);
+ if(action==="rebirth")rebirth();
+ if(action==="confirmRebirth")confirmRebirth();
+ if(action==="countries")countriesPage();
+ if(action==="rarities")rarityPage();
+ if(action==="statistics")statistics();
+ if(action==="resetAsk")resetAsk();
+ if(action==="resetConfirm")resetConfirm();
+ if(action==="spacingDown")changeSpacing(-2);
+ if(action==="spacingUp")changeSpacing(2);
+ if(action==="toggleSkip")toggleSkip();
+ if(action==="devLogin")devLogin();
+ if(action==="devEnter")devEnter();
+ if(action==="devAddCoins")devAddCoins();
+ if(action==="devSetCoins")devSetCoins();
+ if(action==="devAddSpins")devAddSpins();
+ if(action==="devSetSpins")devSetSpins();
+ if(action==="devGiveNumber")devGiveNumber();
+ if(action==="devSetRebirths")devSetRebirths();
+ if(action==="devAllPotions")devAllPotions();
+ if(action==="devActivateAll")devActivateAll();
+ if(action==="devMillion")devMillion();
+ if(action==="devMax")devMax();
+ if(action==="devClearHistory")devClearHistory();
+ if(action==="devClearInventory")devClearInventory();
+ if(action==="devClearActive")devClearActive();
+ if(action==="devLock")devLock();
+});
+
+document.addEventListener("input",function(e){
+ if(e.target&&e.target.id==="upgradeCatalogSearch"){
+  upgradeCatalogSearch=e.target.value;
+  const pos=e.target.selectionStart;
+  renderUpgradeCatalog();
+  const next=document.getElementById("upgradeCatalogSearch");
+  if(next){next.focus();try{next.setSelectionRange(pos,pos);}catch(err){}}
+ }
+});
+
+// Автоматическая ротация магазина раз в 15 минут, пока игра открыта.
+setInterval(function(){
+ if(Date.now()-marketLastRefresh<MARKET_REFRESH_INTERVAL)return;
+ refreshOffers();
+ const modal=document.getElementById("modal");
+ const title=document.getElementById("modalTitle");
+ if(modal&&modal.classList.contains("open")&&title&&title.textContent==="МАГАЗИН")renderMarket();
+},5000);
+update();
+<\/script>
+</body>
+</html>`;
+}
+
+document.open();
+document.write(getHTML());
+document.close();
+})();
+</script>
+</body>
+</html>
