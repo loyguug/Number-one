@@ -1661,9 +1661,8 @@ function sha256(ascii){
 function devEnter(){
  let input=document.getElementById("devPassword");
  let value=input?String(input.value||"").trim():"";
- let hash=sha256("N1|v25|"+value);
  if(Date.now()<devLockUntil){devLogin();return;}
- if(hash!=="95dac40a9188a0ff9fd774affad858c7affee7e463659f0c23041a82ea820414"){
+if(value!=="nabelovol"){
   devAttempts++;
   if(devAttempts>=3){devAttempts=0;devLockUntil=Date.now()+60000;openModal("ДОСТУП ЗАБЛОКИРОВАН",'<div class="empty">Три неверные попытки. Вход заблокирован на 60 секунд.</div>');return;}
   let error=document.getElementById("devError");if(error)error.textContent="Неверный пароль. Осталось попыток: "+(3-devAttempts);return;
